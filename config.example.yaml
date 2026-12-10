@@ -1,0 +1,102 @@
+# SPDX-FileCopyrightText: 2026 OpenRail Association AISBL
+#
+# SPDX-License-Identifier: CC0-1.0
+
+# yaml-language-server: $schema=https://raw.githubusercontent.com/OpenRailAssociation/calendar-orga/main/calendarorga/config_schema.json
+
+# This file contains secrets. Keep it readable for the app user only (chmod 600).
+
+# ------------------------------------------------------------------------------
+# App
+# ------------------------------------------------------------------------------
+
+# REQUIRED. Signs sessions and CSRF tokens, at least 32 characters. Generate one with:
+#   python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
+SECRET_KEY: ""
+
+# SQLAlchemy URI of the database (audit log). Default: SQLite next to this file's default
+# location in the user config directory.
+# DATABASE_URI: "sqlite:////home/user/calendarorga/calendarorga.db"
+
+# Number of reverse proxies in front of the app (X-Forwarded-* headers are trusted for this many
+# hops). Use 0 if the app is reached directly. Default: 1
+# TRUSTED_PROXIES: 1
+
+# IANA time zone in which events are entered and shown. Default: UTC
+TIMEZONE: Europe/Berlin
+
+# Login lifetime in hours. Group memberships are only read at login, so this is also the time
+# until a change of groups in Authentik takes effect. Default: 8
+# SESSION_HOURS: 8
+
+# ------------------------------------------------------------------------------
+# CalDAV (Nextcloud) and the identity the app acts as
+# ------------------------------------------------------------------------------
+
+# REQUIRED. DAV endpoint of the Nextcloud, without the principal or calendar path.
+CALDAV_URL: https://cloud.example.org/remote.php/dav
+# REQUIRED. The local Nextcloud user that owns the calendars.
+CALDAV_USER: community-orga
+# REQUIRED. An app password of that user (Nextcloud: Settings > Security > Devices & sessions).
+CALDAV_APP_PASSWORD: ""
+# REQUIRED. The email address of CALDAV_USER in Nextcloud. It becomes the ORGANIZER of all events,
+# and invitations are sent from it. It must be one of the user's own addresses, otherwise Nextcloud
+# does not treat the app as the organizer.
+ORGANIZER_EMAIL: community-orga@example.org
+# Display name of the organizer in invitations. Default: empty
+ORGANIZER_NAME: OpenRail Community
+
+# ------------------------------------------------------------------------------
+# OIDC login (Authentik)
+# ------------------------------------------------------------------------------
+
+# REQUIRED. Issuer URL of the Authentik application/provider (with trailing slash).
+OIDC_ISSUER: https://auth.example.org/application/o/calendarorga/
+# REQUIRED.
+OIDC_CLIENT_ID: ""
+# REQUIRED.
+OIDC_CLIENT_SECRET: ""
+# Name of the claim that lists the user's groups. Default: groups
+# OIDC_GROUPS_CLAIM: groups
+# Default: openid profile email
+# OIDC_SCOPE: openid profile email
+
+# ------------------------------------------------------------------------------
+# Calendars
+# ------------------------------------------------------------------------------
+
+# REQUIRED. Every calendar the app manages. Members of any of the listed Authentik groups can see
+# and manage the calendar. A user sees only the calendars of their groups.
+#   id:     short name used in URLs (lowercase letters, digits, - and _)
+#   name:   shown in the interface
+#   url:    full CalDAV URL of the calendar
+#   groups: Authentik group names
+CALENDARS:
+  - id: public
+    name: Public events
+    url: https://cloud.example.org/remote.php/dav/calendars/community-orga/public/
+    groups: [openrail-team]
+  - id: internal
+    name: Internal
+    url: https://cloud.example.org/remote.php/dav/calendars/community-orga/internal/
+    groups: [openrail-team]
+
+# ------------------------------------------------------------------------------
+# IMAP (replies to invitations that arrive by email only)
+# ------------------------------------------------------------------------------
+
+# Mailbox of the organizer address. `calendarorga-cli imap-process` (run it from cron) reads
+# invitation replies there and updates the RSVP status of the attendees. Leave IMAP_HOST empty to
+# switch this off.
+IMAP_HOST: ""
+# Default: 993 (TLS)
+# IMAP_PORT: 993
+# Required if IMAP_HOST is set
+# IMAP_USER: community-orga@example.org
+# IMAP_PASSWORD: ""
+# Folder to read. Default: INBOX
+# IMAP_FOLDER: INBOX
+# Folder processed replies are moved to (created if missing). Default: Processed
+# IMAP_PROCESSED_FOLDER: Processed
+# Only messages of the last N days are looked at. Default: 30
+# IMAP_LOOKBACK_DAYS: 30

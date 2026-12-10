@@ -1,0 +1,16 @@
+{#
+  SPDX-FileCopyrightText: 2026 OpenRail Association AISBL
+  SPDX-License-Identifier: Apache-2.0
+#}
+{% macro field(f, checkbox=false) %}
+<div class="field">
+  {% if checkbox %}
+    <label>{{ f() }} {{ f.label.text }}</label>
+  {% else %}
+    {{ f.label }}
+    {{ f(**{'aria-describedby': f.id ~ '-help'}) if f.description else f() }}
+  {% endif %}
+  {% if f.description %}<p class="note" id="{{ f.id }}-help">{{ f.description }}</p>{% endif %}
+  {% for error in f.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+</div>
+{% endmacro %}

@@ -1,0 +1,17 @@
+{#
+  SPDX-FileCopyrightText: 2026 OpenRail Association AISBL
+  SPDX-License-Identifier: Apache-2.0
+#}
+{% extends "base.html" %}
+{% block content %}
+<h1>Calendars</h1>
+<ul class="cards">
+  {% for cal in calendars %}
+  <li>
+    <a href="{{ url_for('main.event_list', cal_id=cal.id) }}">{{ cal.name }}</a>
+    <a class="note" href="{{ url_for('main.audit_log', cal_id=cal.id) }}">Change log</a>
+  </li>
+  {% endfor %}
+</ul>
+<p><a class="button" href="{{ url_for('main.event_new') }}">New event</a></p>
+{% endblock %}

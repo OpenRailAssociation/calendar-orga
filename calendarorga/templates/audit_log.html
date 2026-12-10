@@ -1,0 +1,27 @@
+{#
+  SPDX-FileCopyrightText: 2026 OpenRail Association AISBL
+  SPDX-License-Identifier: Apache-2.0
+#}
+{% extends "base.html" %}
+{% block title %}Change log · {{ cal.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('main.event_list', cal_id=cal.id) }}">&larr; {{ cal.name }}</a></p>
+<h1>Change log</h1>
+<p class="note">The last {{ limit }} changes made through this app, and answers applied from email. Times are in {{ config.TIMEZONE }}.</p>
+{% if entries %}
+<table>
+  <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
+  <tbody>
+  {% for e in entries %}
+    <tr>
+      <td>{{ e.timestamp.astimezone(tz).strftime('%Y-%m-%d %H:%M') }}</td>
+      <td>{{ e.actor }}</td>
+      <td><a href="{{ url_for('main.event_detail', cal_id=cal.id, uid=e.uid, rid=e.recurrence_id) }}">{{ e.summary }}</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>Nothing has been changed yet.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,40 @@
+{#
+  SPDX-FileCopyrightText: 2026 OpenRail Association AISBL
+  SPDX-License-Identifier: Apache-2.0
+#}
+{% extends "base.html" %}
+{% from "macros.html" import field %}
+{% block title %}{{ 'Edit event' if occ else 'New event' }}{% endblock %}
+{% block content %}
+{% if occ %}
+<p><a href="{{ url_for('main.event_detail', cal_id=cal.id, uid=occ.uid, rid=rid) }}">&larr; Back to the event</a></p>
+<h1>{{ 'Edit this date' if rid else 'Edit event' }}</h1>
+{% if occ.recurring and not rid %}
+<p class="note">This changes the whole series. Dates that were changed individually keep their own time and texts.</p>
+{% endif %}
+{% else %}
+<h1>New event</h1>
+{% endif %}
+<p class="note">Times are in {{ config.TIMEZONE }}.</p>
+
+<form method="post" novalidate>
+  {{ form.csrf_token }}
+  {% if 'etag' in form %}{{ form.etag }}{% endif %}
+  {% if 'calendar' in form %}{{ field(form.calendar) }}{% endif %}
+  {{ field(form.summary) }}
+  {{ field(form.all_day, checkbox=true) }}
+  {{ field(form.start) }}
+  {{ field(form.end) }}
+  {{ field(form.location) }}
+  {{ field(form.description) }}
+  {{ field(form.attendees) }}
+  {% if 'recurrence' in form %}
+    {{ field(form.recurrence) }}
+    {{ field(form.until) }}
+    {{ field(form.count) }}
+  {% elif not rid %}
+    <p class="note">This series uses a repetition rule that cannot be changed here. It is kept as it is.</p>
+  {% endif %}
+  <button type="submit">Save</button>
+</form>
+{% endblock %}

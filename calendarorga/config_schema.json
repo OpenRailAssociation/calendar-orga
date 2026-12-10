@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calendarorga configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "SECRET_KEY",
+    "CALDAV_URL",
+    "CALDAV_USER",
+    "CALDAV_APP_PASSWORD",
+    "ORGANIZER_EMAIL",
+    "OIDC_ISSUER",
+    "OIDC_CLIENT_ID",
+    "OIDC_CLIENT_SECRET",
+    "CALENDARS"
+  ],
+  "properties": {
+    "DATABASE_URI": { "type": "string" },
+    "SECRET_KEY": { "type": "string", "minLength": 32 },
+    "TRUSTED_PROXIES": { "type": "integer", "minimum": 0 },
+    "TIMEZONE": { "type": "string", "minLength": 1 },
+    "SESSION_HOURS": { "type": "number", "exclusiveMinimum": 0 },
+    "CALDAV_URL": { "type": "string", "pattern": "^https?://" },
+    "CALDAV_USER": { "type": "string", "minLength": 1 },
+    "CALDAV_APP_PASSWORD": { "type": "string", "minLength": 1 },
+    "ORGANIZER_EMAIL": { "type": "string", "format": "email" },
+    "ORGANIZER_NAME": { "type": "string" },
+    "OIDC_ISSUER": { "type": "string", "pattern": "^https://" },
+    "OIDC_CLIENT_ID": { "type": "string", "minLength": 1 },
+    "OIDC_CLIENT_SECRET": { "type": "string", "minLength": 1 },
+    "OIDC_GROUPS_CLAIM": { "type": "string", "minLength": 1 },
+    "OIDC_SCOPE": { "type": "string", "minLength": 1 },
+    "CALENDARS": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "url", "groups"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$" },
+          "name": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "pattern": "^https?://" },
+          "groups": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "IMAP_HOST": { "type": "string" },
+    "IMAP_PORT": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "IMAP_USER": { "type": "string" },
+    "IMAP_PASSWORD": { "type": "string" },
+    "IMAP_FOLDER": { "type": "string", "minLength": 1 },
+    "IMAP_PROCESSED_FOLDER": { "type": "string", "minLength": 1 },
+    "IMAP_LOOKBACK_DAYS": { "type": "integer", "minimum": 1 }
+  }
+}

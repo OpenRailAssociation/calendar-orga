@@ -1,0 +1,88 @@
+{#
+  SPDX-FileCopyrightText: 2026 OpenRail Association AISBL
+  SPDX-License-Identifier: Apache-2.0
+#}
+{% extends "base.html" %}
+{% block title %}{{ occ.summary }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('main.event_list', cal_id=cal.id) }}">&larr; {{ cal.name }}</a></p>
+<h1>{{ occ.summary or '(no title)' }}
+  {% if occ.cancelled %}<span class="badge">cancelled</span>{% endif %}
+</h1>
+
+{% if occ.foreign_organizer %}
+<p class="warning">
+  This event was created by <strong>{{ occ.organizer }}</strong>, not by this calendar
+  ({{ organizer_email }}). If you edit it here, the calendar becomes the organizer and sends the
+  updates.
+</p>
+{% endif %}
+
+<dl>
+  <dt>When</dt><dd>{{ occ|when }}</dd>
+  {% if occ.location %}<dt>Where</dt><dd>{{ occ.location }}</dd>{% endif %}
+  {% if occ.recurring %}
+  <dt>Repeats</dt><dd>{{ occ.recurrence_text }}{% if occ.overridden %} (this date was changed individually){% endif %}</dd>
+  {% endif %}
+  <dt>Organizer</dt><dd>{{ occ.organizer or '–' }}</dd>
+</dl>
+{% if occ.description %}<p class="message">{{ occ.description }}</p>{% endif %}
+
+<h2>Attendees</h2>
+{% if occ.attendees %}
+<table>
+  <thead><tr><th>Attendee</th><th>Answer</th></tr></thead>
+  <tbody>
+  {% for a in occ.attendees %}
+    <tr>
+      <td>{% if a.name %}{{ a.name }} <span class="note">&lt;{{ a.email }}&gt;</span>{% else %}{{ a.email }}{% endif %}</td>
+      <td>{{ a.partstat|lower|replace('-', ' ') }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No attendees.</p>
+{% endif %}
+
+{% if occ.recurring and not rid %}
+<p class="note">Series view. Answers shown are those for the series as a whole. Pick a date to see its own answers.</p>
+<h2>Next dates</h2>
+<ul>
+  {% for o in upcoming %}
+  <li><a href="{{ url_for('main.event_detail', cal_id=cal.id, uid=o.uid, rid=o.rid) }}">{{ o|when }}</a>{% if o.cancelled %} <span class="badge">cancelled</span>{% endif %}</li>
+  {% else %}
+  <li>No upcoming dates.</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if not occ.cancelled %}
+<h2>Actions</h2>
+<p>
+  {% if occ.recurring and rid %}
+    <a class="button" href="{{ url_for('main.event_edit', cal_id=cal.id, uid=occ.uid, rid=rid) }}">Edit this date</a>
+    <a class="button secondary" href="{{ url_for('main.event_edit', cal_id=cal.id, uid=occ.uid) }}">Edit the whole series</a>
+  {% else %}
+    <a class="button" href="{{ url_for('main.event_edit', cal_id=cal.id, uid=occ.uid) }}">Edit{% if occ.recurring %} the whole series{% endif %}</a>
+  {% endif %}
+</p>
+
+{% macro cancel_form(label, scope_rid) %}
+<form method="post" action="{{ url_for('main.event_cancel', cal_id=cal.id, uid=occ.uid) }}" class="cancel">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="etag" value="{{ etag }}">
+  {% if scope_rid %}<input type="hidden" name="rid" value="{{ scope_rid }}">{% endif %}
+  <label><input type="checkbox" required> Yes, {{ label }} and notify the attendees</label>
+  <button type="submit" class="danger">Cancel {{ 'this date' if scope_rid else 'event' }}</button>
+</form>
+{% endmacro %}
+
+{% if occ.recurring and rid %}
+  {{ cancel_form('cancel only this date', rid) }}
+  {{ cancel_form('cancel the whole series', None) }}
+{% else %}
+  {{ cancel_form('cancel the whole series' if occ.recurring else 'cancel this event', None) }}
+{% endif %}
+{% endif %}
+{% endblock %}

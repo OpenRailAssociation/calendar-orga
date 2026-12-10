@@ -1,0 +1,430 @@
+# SPDX-FileCopyrightText: 2026 OpenRail Association AISBL
+#
+# SPDX-License-Identifier: Apache-2.0
+
+from bs4 import BeautifulSoup
+
+from calendarorga import caldavio, events
+
+from . import samples
+from .conftest import TEST_CONFIG, entries, login
+
+CFG = TEST_CONFIG
+
+FIRST = "20261215T090000Z"
+MOVED = "20261222T090000Z"
+CANCELLED = "20261229T090000Z"
+
+
+def soup(response) -> BeautifulSoup:
+    return BeautifulSoup(response.get_data(as_text=True), "html.parser")
+
+
+def text(response) -> str:
+    return soup(response).get_text(" ", strip=True)
+
+
+def etag(server, uid, cal="public") -> str:
+    return server.store[cal][uid][1]
+
+
+def form(**changes) -> dict:
+    values = {
+        "calendar": "public",
+        "summary": "Meetup",
+        "start": "2026-12-20T10:00",
+        "end": "2026-12-20T11:00",
+        "location": "",
+        "description": "",
+        "attendees": "carol@example.com",
+        "recurrence": "none",
+    }
+    return {k: v for k, v in (values | changes).items() if v is not None}
+
+
+def vevents(server, uid, cal="public") -> list:
+    return list(server.get(cal, uid).walk("VEVENT"))
+
+
+# --- reading ------------------------------------------------------------------------------------
+
+
+def test_list_shows_occurrences_with_answers(member, server):
+    server.add("public", samples.single())
+    server.add("public", samples.weekly())
+    page = text(member.get("/c/public/?from=2026-12-14&weeks=3"))
+    assert "Board call" in page
+    assert "Weekly sync (later)" in page
+    assert page.count("Weekly sync") == 3  # 15th, the moved 22nd, and the cancelled 29th
+    assert "cancelled" in page
+    assert "1 needs action, 1 accepted" in page
+    assert "Tue 2026-12-15, 10:00-11:00 CET" in page
+
+
+def test_list_is_limited_to_the_time_range(member, server):
+    server.add("public", samples.single())
+    assert "Board call" not in text(member.get("/c/public/?from=2027-02-01"))
+    assert "No events in this period" in text(member.get("/c/public/?from=2027-02-01"))
+    # a broken date falls back to today and a silly number of weeks is capped
+    assert member.get("/c/public/?from=bad&weeks=100000").status_code == 200
+
+
+def test_list_skips_broken_events(member, server):
+    server.add("public", samples.single())
+    server.put("public", "broken", "this is not a calendar")
+    assert "Board call" in text(member.get("/c/public/?from=2026-12-14"))
+
+
+def test_list_when_nextcloud_is_down(member, server):
+    server.down = True
+    response = member.get("/c/public/")
+    assert response.status_code == 503
+    assert "not available" in text(response)
+
+
+def test_detail_of_a_single_event(member, server):
+    uid = server.add("public", samples.single(organizer="mailto:max@example.org"))
+    response = member.get(f"/c/public/e/{uid}/")
+    page = text(response)
+    assert "Board call" in page
+    assert "Video room" in page
+    assert "Alice <alice@example.com> needs action" in page
+    assert "bob@example.com accepted" in page
+    assert "created by max@example.org" in page  # a foreign organizer is pointed out
+    assert "Edit" in page
+    assert "Cancel event" in page
+
+
+def test_detail_of_the_series_lists_the_next_dates(member, server):
+    uid = server.add("public", samples.weekly())
+    page = text(member.get(f"/c/public/e/{uid}/"))
+    assert "Every week, 6 times" in page
+    assert "Next dates" in page
+    assert "Edit the whole series" in page
+    assert "Edit this date" not in page
+
+
+def test_detail_of_one_occurrence_shows_its_own_answers(member, server):
+    uid = server.add("public", samples.weekly())
+    response = member.get(f"/c/public/e/{uid}/?rid={MOVED}")
+    page = text(response)
+    assert "Weekly sync (later)" in page
+    assert "alice@example.com declined" in page
+    assert "Edit this date" in page
+    assert "Edit the whole series" in page
+    assert "Cancel this date" in page
+    assert "Cancel event" in page
+
+
+def test_detail_of_a_cancelled_occurrence_offers_no_actions(member, server):
+    uid = server.add("public", samples.weekly())
+    page = text(member.get(f"/c/public/e/{uid}/?rid={CANCELLED}"))
+    assert "cancelled" in page
+    assert "Actions" not in page
+
+
+def test_detail_unknown_event_or_date(member, server):
+    uid = server.add("public", samples.weekly())
+    assert member.get("/c/public/e/nope/").status_code == 404
+    assert member.get(f"/c/public/e/{uid}/?rid=20260101T000000Z").status_code == 404
+    assert member.get(f"/c/public/e/{uid}/?rid=junk").status_code == 404
+
+
+# --- creating -----------------------------------------------------------------------------------
+
+
+def test_create_event(member, server, app):
+    response = member.post(
+        "/new", data=form(location="Room 1", attendees="carol@example.com\nDan@Example.com")
+    )
+    uid = server.only_uid("public")
+    assert response.status_code == 302
+    assert response.headers["Location"] == f"/c/public/e/{uid}/"
+    (event,) = vevents(server, uid)
+    assert str(event["SUMMARY"]) == "Meetup"
+    assert event["DTSTART"].dt.isoformat() == "2026-12-20T10:00:00+01:00"
+    assert str(event["ORGANIZER"]) == "mailto:community-orga@example.org"
+    assert [a.email for a in events.attendees_of(event)] == ["carol@example.com", "dan@example.com"]
+    (entry,) = entries(app)
+    assert (entry.action, entry.calendar_id, entry.uid) == ("create", "public", uid)
+    assert entry.actor == "Max Mehl <max@example.org>"
+    assert 'Created "Meetup"' in entry.summary
+    assert "event was created" in text(member.get(response.headers["Location"]))
+
+
+def test_create_all_day_event_includes_the_last_day(member, server):
+    member.post("/new", data=form(all_day="y", start="2026-12-20T00:00", end="2026-12-21T00:00"))
+    (event,) = vevents(server, server.only_uid("public"))
+    assert event["DTSTART"].to_ical() == b"20261220"
+    assert event["DTEND"].to_ical() == b"20261222"  # exclusive
+
+
+def test_create_recurring_event(member, server):
+    member.post("/new", data=form(recurrence="biweekly", count="5"))
+    rule = vevents(server, server.only_uid("public"))[0]["RRULE"]
+    assert set(rule.to_ical().decode().split(";")) == {"FREQ=WEEKLY", "INTERVAL=2", "COUNT=5"}
+
+
+def test_create_form_offers_only_the_users_calendars(member, client):
+    page = soup(member.get("/new?calendar=public"))
+    assert [o["value"] for o in page.select("select[name=calendar] option")] == ["public"]
+
+
+def test_cannot_create_in_a_calendar_of_another_group(member, server, app):
+    response = member.post("/new", data=form(calendar="internal"))
+    assert response.status_code == 200  # form shown again with an error
+    assert "Not a valid choice" in text(response)
+    assert not server.store["internal"]
+    assert not entries(app)
+
+
+def test_create_validates_the_form(member, server):
+    cases = {
+        "attendees": ("not-an-address", "not a valid email address"),
+        "end": ("2026-12-20T09:00", "end must be after the start"),
+        "summary": ("", "required"),
+    }
+    for field, (value, message) in cases.items():
+        response = member.post("/new", data=form(**{field: value}))
+        assert message in text(response).replace("This field is required", "required"), field
+    own = member.post("/new", data=form(attendees="community-orga@example.org"))
+    assert "own address cannot be an attendee" in text(own)
+    both = member.post("/new", data=form(recurrence="weekly", count="3", until="2027-01-31"))
+    assert "either an end date or a number" in text(both)
+    assert not server.store["public"]
+
+
+def test_create_when_nextcloud_is_down(member, server, app):
+    server.down = True
+    response = member.post("/new", data=form())
+    assert response.status_code == 200
+    assert "Nextcloud is not available" in text(response)
+    assert not entries(app)
+
+
+# --- editing ------------------------------------------------------------------------------------
+
+
+def test_edit_form_is_filled_from_the_event(member, server):
+    uid = server.add("public", samples.weekly())
+    page = soup(member.get(f"/c/public/e/{uid}/edit"))
+    assert page.select_one("input[name=summary]")["value"] == "Weekly sync"
+    assert page.select_one("input[name=start]")["value"] == "2026-12-15T10:00"
+    assert page.select_one("textarea[name=attendees]").text.split() == [
+        "alice@example.com",
+        "bob@example.com",
+    ]
+    assert page.select_one("select[name=recurrence] option[selected]")["value"] == "weekly"
+    assert page.select_one("input[name=count]")["value"] == "6"
+    assert page.select_one("input[name=etag]")["value"] == etag(server, uid)
+    assert page.select_one("select[name=calendar]") is None
+
+
+def test_edit_a_single_event(member, server, app):
+    uid = server.add("public", samples.single(organizer="mailto:max@example.org", seq=2))
+    response = member.post(
+        f"/c/public/e/{uid}/edit",
+        data=form(summary="Board call 2", attendees="alice@example.com", etag=etag(server, uid)),
+    )
+    assert response.headers["Location"] == f"/c/public/e/{uid}/"
+    (event,) = vevents(server, uid)
+    assert str(event["SUMMARY"]) == "Board call 2"
+    assert int(event["SEQUENCE"]) == 3
+    assert str(event["ORGANIZER"]) == "mailto:community-orga@example.org"
+    assert [a.email for a in events.attendees_of(event)] == ["alice@example.com"]
+    (entry,) = entries(app)
+    assert (entry.action, entry.recurrence_id) == ("update", None)
+    assert 'Edited event "Board call 2"' in entry.summary
+
+
+def test_edit_the_series(member, server, app):
+    uid = server.add("public", samples.weekly())
+    member.post(
+        f"/c/public/e/{uid}/edit",
+        data=form(summary="Renamed", recurrence="weekly", count="6", attendees="alice@example.com"),
+    )
+    master = events.master_of(server.get("public", uid))
+    assert str(master["SUMMARY"]) == "Renamed"
+    assert int(master["SEQUENCE"]) == 2
+    assert 'Edited the series "Renamed"' in entries(app)[0].summary
+
+
+def test_edit_one_occurrence(member, server, app):
+    uid = server.add("public", samples.weekly())
+    response = member.post(
+        f"/c/public/e/{uid}/edit?rid={FIRST}",
+        data=form(
+            summary="Special",
+            start="2026-12-15T14:00",
+            end="2026-12-15T15:00",
+            etag=etag(server, uid),
+        )
+        | {"attendees": "alice@example.com\nbob@example.com"},
+    )
+    assert response.headers["Location"] == f"/c/public/e/{uid}/?rid={FIRST}"
+    cal = server.get("public", uid)
+    assert str(events.master_of(cal)["SUMMARY"]) == "Weekly sync"
+    assert events.occurrence(cal, FIRST, CFG).summary == "Special"
+    (entry,) = entries(app)
+    assert entry.recurrence_id == FIRST
+    assert "this occurrence of" in entry.summary
+
+
+def test_edit_form_of_an_occurrence_has_no_recurrence_fields(member, server):
+    uid = server.add("public", samples.weekly())
+    page = soup(member.get(f"/c/public/e/{uid}/edit?rid={MOVED}"))
+    assert page.select_one("input[name=summary]")["value"] == "Weekly sync (later)"
+    assert page.select_one("input[name=start]")["value"] == "2026-12-22T12:00"
+    assert page.select_one("select[name=recurrence]") is None
+
+
+def test_edit_keeps_a_custom_rule(member, server):
+    uid = server.add("public", samples.custom_rule())
+    page = soup(member.get(f"/c/public/e/{uid}/edit"))
+    assert page.select_one("select[name=recurrence]") is None
+    assert "cannot be changed here" in page.get_text()
+    member.post(
+        f"/c/public/e/{uid}/edit", data=form(summary="Renamed", attendees="") | {"recurrence": None}
+    )
+    master = events.master_of(server.get("public", uid))
+    assert str(master["SUMMARY"]) == "Renamed"
+    assert master["RRULE"].to_ical() == b"FREQ=WEEKLY;BYDAY=TU,TH"
+
+
+def test_edit_all_day_event_shows_the_included_end_date(member, server):
+    uid = server.add("public", samples.allday())
+    page = soup(member.get(f"/c/public/e/{uid}/edit"))
+    assert page.select_one("input[name=all_day]").has_attr("checked")
+    assert page.select_one("input[name=end]")["value"] == "2026-12-16T00:00"
+
+
+def test_edit_refuses_a_stale_version(member, server, app):
+    uid = server.add("public", samples.single())
+    stale = etag(server, uid)
+    server.put("public", uid, server.store["public"][uid][0])  # somebody saved in between
+    response = member.post(f"/c/public/e/{uid}/edit", data=form(etag=stale), follow_redirects=True)
+    assert "Somebody else changed this event" in text(response)
+    assert str(vevents(server, uid)[0]["SUMMARY"]) == "Board call"
+    assert not entries(app)
+
+
+def test_edit_refuses_a_change_that_happens_during_the_save(member, server, app, monkeypatch):
+    uid = server.add("public", samples.single())
+    real_get = caldavio.get
+
+    def racing_get(cfg, cal_cfg, uid_):
+        resource = real_get(cfg, cal_cfg, uid_)
+        server.put("public", uid_, server.store["public"][uid_][0])  # lost the race after reading
+        return resource
+
+    monkeypatch.setattr(caldavio, "get", racing_get)
+    response = member.post(f"/c/public/e/{uid}/edit", data=form(), follow_redirects=True)
+    assert "Somebody else changed this event" in text(response)
+    assert not entries(app)
+
+
+def test_edit_unknown_event_and_date(member, server):
+    uid = server.add("public", samples.single())
+    assert member.post("/c/public/e/nope/edit", data=form()).status_code == 404
+    assert member.get(f"/c/public/e/{uid}/edit?rid={FIRST}").status_code == 404
+
+
+def test_edit_when_nextcloud_is_down_during_the_save(member, server, app, monkeypatch):
+    uid = server.add("public", samples.single())
+
+    def failing_save(self, cal):
+        msg = "down"
+        raise caldavio.CalDAVError(msg)
+
+    monkeypatch.setattr(caldavio.Resource, "save", failing_save)
+    response = member.post(f"/c/public/e/{uid}/edit", data=form(etag=etag(server, uid)))
+    assert "Nextcloud is not available" in text(response)
+    assert not entries(app)
+
+
+# --- cancelling ---------------------------------------------------------------------------------
+
+
+def test_cancel_a_single_event(member, server, app):
+    uid = server.add("public", samples.single(organizer="mailto:max@example.org", seq=1))
+    response = member.post(f"/c/public/e/{uid}/cancel", data={"etag": etag(server, uid)})
+    assert response.headers["Location"] == f"/c/public/e/{uid}/"
+    (event,) = vevents(server, uid)
+    assert str(event["STATUS"]) == "CANCELLED"
+    assert int(event["SEQUENCE"]) == 2
+    assert str(event["ORGANIZER"]) == "mailto:community-orga@example.org"
+    (entry,) = entries(app)
+    assert entry.action == "cancel"
+    assert 'Cancelled event "Board call"' in entry.summary
+    page = text(member.get(response.headers["Location"]))
+    assert "cancelled" in page
+    assert "Cancel event" not in page
+
+
+def test_cancel_one_occurrence(member, server, app):
+    uid = server.add("public", samples.weekly())
+    response = member.post(
+        f"/c/public/e/{uid}/cancel", data={"rid": FIRST, "etag": etag(server, uid)}
+    )
+    assert response.headers["Location"] == f"/c/public/e/{uid}/?rid={FIRST}"
+    master = events.master_of(server.get("public", uid))
+    assert "STATUS" not in master
+    assert "EXDATE" not in master
+    override = events.find_override(server.get("public", uid), FIRST)
+    assert str(override["STATUS"]) == "CANCELLED"
+    (entry,) = entries(app)
+    assert (entry.recurrence_id, "this occurrence of" in entry.summary) == (FIRST, True)
+
+
+def test_cancel_the_series(member, server, app):
+    uid = server.add("public", samples.weekly())
+    member.post(f"/c/public/e/{uid}/cancel", data={"etag": etag(server, uid)})
+    assert {str(c["STATUS"]) for c in vevents(server, uid)} == {"CANCELLED"}
+    assert 'Cancelled the series "Weekly sync"' in entries(app)[0].summary
+
+
+def test_cancel_refuses_a_stale_version(member, server, app):
+    uid = server.add("public", samples.single())
+    stale = etag(server, uid)
+    server.put("public", uid, server.store["public"][uid][0])
+    response = member.post(f"/c/public/e/{uid}/cancel", data={"etag": stale}, follow_redirects=True)
+    assert "Somebody else changed this event" in text(response)
+    assert "STATUS" not in vevents(server, uid)[0]
+    assert not entries(app)
+
+
+def test_cancel_unknown_event_or_date(member, server):
+    uid = server.add("public", samples.weekly())
+    assert member.post("/c/public/e/nope/cancel").status_code == 404
+    assert (
+        member.post(f"/c/public/e/{uid}/cancel", data={"rid": "20260101T000000Z"}).status_code
+        == 404
+    )
+    assert member.post(f"/c/public/e/{uid}/cancel", data={"rid": "bad"}).status_code == 404
+
+
+def test_cancel_requires_login(client, server):
+    assert client.post("/c/public/e/x/cancel").status_code == 302
+
+
+# --- log ----------------------------------------------------------------------------------------
+
+
+def test_log_lists_the_changes_of_one_calendar_newest_first(client, server, app):
+    login(client, ["admins"])
+    client.post("/new", data=form(summary="First"))
+    client.post("/new", data=form(summary="Second", calendar="internal"))
+    uid = server.only_uid("public")
+    client.post(f"/c/public/e/{uid}/cancel")
+    page = soup(client.get("/c/public/log"))
+    rows = [tr.get_text(" ", strip=True) for tr in page.select("tbody tr")]
+    assert len(rows) == 2
+    assert 'Cancelled event "First"' in rows[0]
+    assert 'Created "First"' in rows[1]
+    assert "Max Mehl <max@example.org>" in rows[0]
+    assert "Second" not in page.get_text()
+    assert "Second" in text(client.get("/c/internal/log"))
+
+
+def test_log_when_empty(member):
+    assert "Nothing has been changed yet" in text(member.get("/c/public/log"))

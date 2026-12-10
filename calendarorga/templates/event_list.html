@@ -1,0 +1,44 @@
+{#
+  SPDX-FileCopyrightText: 2026 OpenRail Association AISBL
+  SPDX-License-Identifier: Apache-2.0
+#}
+{% extends "base.html" %}
+{% block title %}{{ cal.name }}{% endblock %}
+{% block content %}
+<h1>{{ cal.name }}</h1>
+<p>
+  <a class="button" href="{{ url_for('main.event_new', calendar=cal.id) }}">New event</a>
+  <a href="{{ url_for('main.audit_log', cal_id=cal.id) }}">Change log</a>
+</p>
+<nav class="weeknav" aria-label="Time range">
+  <a href="{{ url_for('main.event_list', cal_id=cal.id, **{'from': previous.isoformat(), 'weeks': weeks}) }}">&larr; Earlier</a>
+  <strong>{{ first.isoformat() }}, {{ weeks }} weeks</strong>
+  <a href="{{ url_for('main.event_list', cal_id=cal.id, **{'from': following.isoformat(), 'weeks': weeks}) }}">Later &rarr;</a>
+</nav>
+{% if occurrences %}
+<table>
+  <thead><tr><th>When</th><th>Event</th><th>Answers</th></tr></thead>
+  <tbody>
+  {% for o in occurrences %}
+    <tr{% if o.cancelled %} class="cancelled"{% endif %}>
+      <td>{{ o|when }}</td>
+      <td>
+        <a href="{{ url_for('main.event_detail', cal_id=cal.id, uid=o.uid, rid=o.rid) }}">{{ o.summary or '(no title)' }}</a>
+        {% if o.cancelled %}<span class="badge">cancelled</span>{% endif %}
+        {% if o.recurring %}<span class="badge">repeats</span>{% endif %}
+        {% if o.location %}<br><span class="note">{{ o.location }}</span>{% endif %}
+      </td>
+      <td class="note">
+        {% set counts = o.rsvp_counts() %}
+        {% if counts %}
+          {% for status, n in counts.items() %}{{ n }} {{ status|lower|replace('-', ' ') }}{% if not loop.last %}, {% endif %}{% endfor %}
+        {% else %}–{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No events in this period.</p>
+{% endif %}
+{% endblock %}
