@@ -6,7 +6,7 @@
 name = "calendar-orga"
 version = "0.0.0"
 description = "Web interface for managing shared Nextcloud calendars as a team, without sharing the credentials of the owning user."
-authors = [{ name = "OpenRail Association", email = "info@openrailassociation.org" }]
+authors = [{ name = "Max Mehl", email = "max.mehl@deutschebahn.com" }]
 requires-python = ">=3.11.5,<4"
 readme = "README.md"
 license = "Apache-2.0"
