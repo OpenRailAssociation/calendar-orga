@@ -14,6 +14,9 @@
 #   python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
 SECRET_KEY: ""
 
+# Name shown in the navigation bar and in the title of every page. Default: Calendar Orga
+# APP_TITLE: Calendar Orga
+
 # SQLAlchemy URI of the database (audit log). Default: SQLite next to this file's default
 # location in the user config directory.
 # DATABASE_URI: "sqlite:////home/user/calendarorga/calendarorga.db"

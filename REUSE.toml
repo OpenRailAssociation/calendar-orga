@@ -4,3 +4,8 @@ version = 1
 path = ["release-please-config.json", ".release-please-manifest.json", "CHANGELOG.md", "mise.lock", "uv.lock", "calendarorga/config_schema.json", "calendarorga/migrations/**"]
 SPDX-FileCopyrightText = "2026 OpenRail Association AISBL"
 SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = ["calendarorga/static/favicon.png"]
+SPDX-FileCopyrightText = "2026 OpenRail Association AISBL"
+SPDX-License-Identifier = "CC-BY-4.0"

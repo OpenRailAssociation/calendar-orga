@@ -61,6 +61,7 @@ class AppConfig:  # pylint: disable=too-few-public-methods
     TRUSTED_PROXIES: int = 1  # Number of reverse proxies in front (ProxyFix); 0 disables
     TIMEZONE: str = "UTC"  # IANA time zone in which events are entered and shown
     SESSION_HOURS: float = 8  # Login lifetime; groups are only re-read at login
+    APP_TITLE: str = "Calendar Orga"  # Shown in the navigation bar and the page titles
 
     # CalDAV (Nextcloud) and the identity the app acts as
     CALDAV_URL: str = ""

@@ -39,6 +39,24 @@ def test_errors_use_the_friendly_page(client):
     assert b"404" in response.data
 
 
+def test_favicon_is_linked_and_served(client):
+    page = client.get("/logged-out").get_data(as_text=True)
+    assert 'rel="icon" href="/static/favicon.png"' in page
+    response = client.get("/static/favicon.png")
+    assert response.status_code == 200
+    assert response.data.startswith(b"\x89PNG")
+
+
+def test_title_is_configurable(app, client):
+    page = client.get("/logged-out").get_data(as_text=True)
+    assert "<title>Logged out · Calendar Orga</title>" in page
+    app.config["APP_TITLE"] = "OpenRail Calendars"
+    page = client.get("/logged-out").get_data(as_text=True)
+    assert "<title>Logged out · OpenRail Calendars</title>" in page
+    assert 'class="brand"' in page
+    assert ">OpenRail Calendars</a>" in page
+
+
 def test_session_cookie_flags(app, client):
     assert app.config["SESSION_COOKIE_HTTPONLY"]
     assert app.config["SESSION_COOKIE_SAMESITE"] == "Lax"

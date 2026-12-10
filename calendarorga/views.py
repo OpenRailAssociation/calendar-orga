@@ -42,7 +42,12 @@ CONFLICT_MESSAGE = (
 
 @bp.app_context_processor
 def _inject() -> dict[str, Any]:
-    return {"version": __version__, "user": current_user(), "PRESETS": events.PRESETS}
+    return {
+        "version": __version__,
+        "app_title": current_app.config["APP_TITLE"],
+        "user": current_user(),
+        "PRESETS": events.PRESETS,
+    }
 
 
 @bp.app_template_filter("when")

@@ -20,6 +20,7 @@
     "TRUSTED_PROXIES": { "type": "integer", "minimum": 0 },
     "TIMEZONE": { "type": "string", "minLength": 1 },
     "SESSION_HOURS": { "type": "number", "exclusiveMinimum": 0 },
+    "APP_TITLE": { "type": "string", "minLength": 1 },
     "CALDAV_URL": { "type": "string", "pattern": "^https?://" },
     "CALDAV_USER": { "type": "string", "minLength": 1 },
     "CALDAV_APP_PASSWORD": { "type": "string", "minLength": 1 },
