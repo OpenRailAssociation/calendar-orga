@@ -24,6 +24,10 @@ def test_security_headers_and_no_caching(client):
     assert response.headers["X-Content-Type-Options"] == "nosniff"
     assert response.headers["X-Frame-Options"] == "DENY"
     assert "default-src 'self'" in response.headers["Content-Security-Policy"]
+    # the logout form redirects to Authentik, which form-action also governs
+    assert response.headers["Content-Security-Policy"].endswith(
+        "form-action 'self' https://auth.example.org"
+    )
     assert response.headers["Referrer-Policy"] == "same-origin"
     assert response.headers["Cache-Control"] == "no-store"
     assert "no-store" not in client.get("/static/style.css").headers.get("Cache-Control", "")

@@ -114,9 +114,18 @@ def callback() -> Response:
 
 @bp.post("/logout")
 def logout() -> Response:
-    """End the local session. Authentik's own session stays and ends by its own rules."""
+    """End the local session, then send the user to Authentik's end-session page.
+
+    There they can also end their Authentik session (as after logging out of Nextcloud). If the
+    provider does not announce an end-session endpoint, or cannot be reached, a local page is shown.
+    """
     session.clear()
-    return redirect(url_for("auth.logged_out"))
+    try:
+        endpoint = _client().load_server_metadata().get("end_session_endpoint")
+    except (OAuthError, OSError) as e:
+        logging.warning("Could not read the end-session endpoint: %s", e)
+        endpoint = None
+    return redirect(endpoint or url_for("auth.logged_out"))
 
 
 @bp.get("/logged-out")

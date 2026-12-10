@@ -10,6 +10,7 @@ import sys
 from datetime import timedelta
 from logging.config import dictConfig
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from flask import Flask, Response, render_template, request
 from flask_migrate import Migrate, check, downgrade, migrate, upgrade
@@ -118,8 +119,11 @@ def create_app(
         response.headers["X-Frame-Options"] = "DENY"
         # "same-origin", not "no-referrer": Flask-WTF checks the Referer of form posts over HTTPS
         response.headers["Referrer-Policy"] = "same-origin"
+        # form-action also covers redirects after a form post: logout redirects to Authentik
+        issuer = urlsplit(app.config["OIDC_ISSUER"])
+        form_action = f"'self' {issuer.scheme}://{issuer.netloc}" if issuer.netloc else "'self'"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; frame-ancestors 'none'; form-action 'self'"
+            f"default-src 'self'; frame-ancestors 'none'; form-action {form_action}"
         )
         # Pages contain event details and names: only static files may be cached
         if request.endpoint != "static":

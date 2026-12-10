@@ -151,7 +151,7 @@ The app is tested with an in-memory CalDAV server. The CalDAV calls (create, sea
 - The Nextcloud app password and the OIDC client secret are in `config.yaml`. Anyone who can read it can act as community-orga. Use `chmod 600`.
 - Anybody who may manage a calendar can change or cancel every event in it, and invite arbitrary email addresses from the organisation's address. The change log shows who did it. It only records changes made through this app.
 - The sender check for replies by email relies on the `From` address and does not verify DKIM or DMARC. Somebody who can forge the sender of an attendee could set that attendee's answer.
-- The session lives in a signed cookie (`HttpOnly`, `Secure`, `SameSite=Lax`). Logging out ends only the session of this app.
+- The session lives in a signed cookie (`HttpOnly`, `Secure`, `SameSite=Lax`). Logging out ends the session of this app and then sends you to Authentik's end-session page, where you can also log out of Authentik, as after logging out of Nextcloud. If the provider has no end-session endpoint or cannot be reached, a local "logged out" page is shown instead.
 
 ## Development
 

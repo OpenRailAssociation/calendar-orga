@@ -23,6 +23,14 @@ class FakeAuthentik:
         self.error = error
         self.redirect_uri = ""
         self.userinfo_calls = 0
+        self.metadata: dict | Exception = {
+            "end_session_endpoint": "https://auth.example.org/application/o/calendarorga/end-session/"
+        }
+
+    def load_server_metadata(self) -> dict:
+        if isinstance(self.metadata, Exception):
+            raise self.metadata
+        return self.metadata
 
     def authorize_redirect(self, redirect_uri: str) -> Any:
         self.redirect_uri = redirect_uri
@@ -108,13 +116,23 @@ def test_failed_login_is_a_401(client, authentik):
         assert "user" not in session
 
 
-def test_logout_ends_the_session(client):
+def test_logout_ends_the_session_and_goes_to_authentiks_end_session_page(client, authentik):
+    login(client, ["orga"])
+    response = client.post("/logout")
+    assert response.headers["Location"] == authentik.metadata["end_session_endpoint"]
+    with client.session_transaction() as session:
+        assert "user" not in session
+    assert client.get("/").status_code == 302
+
+
+@pytest.mark.parametrize("metadata", [{}, OAuthError("down"), OSError("down")])
+def test_logout_falls_back_to_a_local_page(client, authentik, metadata):
+    authentik.metadata = metadata
     login(client, ["orga"])
     response = client.post("/logout")
     assert response.headers["Location"] == "/logged-out"
     with client.session_transaction() as session:
         assert "user" not in session
-    assert client.get("/").status_code == 302
 
 
 # --- who sees which calendar --------------------------------------------------------------------
