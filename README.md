@@ -5,6 +5,11 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Calendar Orga
 
+[![OpenRail Administrative Project](https://openrailassociation.org/badges/openrail-project-admin.svg)](https://link.openrailassociation.org/admin-projects)
+[![Test suites](https://github.com/OpenRailAssociation/calendar-orga/actions/workflows/test.yaml/badge.svg)](https://github.com/OpenRailAssociation/calendar-orga/actions/workflows/test.yaml)
+[![REUSE status](https://api.reuse.software/badge/github.com/OpenRailAssociation/calendar-orga)](https://api.reuse.software/info/github.com/OpenRailAssociation/calendar-orga)
+[![The latest version can be found on PyPI.](https://img.shields.io/pypi/v/calendar-orga.svg)](https://pypi.org/project/calendar-orga/)
+
 A small web interface for managing shared Nextcloud calendars as a team, without sharing the credentials of the Nextcloud user that owns them.
 
 Organisations often keep their events in calendars of a shared Nextcloud user, shared with a group. That breaks down as soon as an event has attendees: CalDAV gives the full control of such an event to its organizer only, so whoever created it can edit and cancel it, and nobody else. Replies from invited people also go to a mailbox not everybody can read.
@@ -160,4 +165,6 @@ mise run test-all     # ruff (lint, format), ty, reuse and pytest
 mise run fix-all      # fix lint and format issues
 ```
 
-See [AGENTS.md](AGENTS.md) for the layout of the code and conventions. Licensed under Apache-2.0, documentation under CC-BY-4.0, following the [REUSE](https://reuse.software) specification.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to contribute and [AGENTS.md](AGENTS.md) for the layout of the code and conventions. Please report security issues as described in [SECURITY.md](SECURITY.md). The project is governed as described in [GOVERNANCE.md](GOVERNANCE.md), its maintainers are listed in [MAINTAINERS.md](MAINTAINERS.md).
+
+Licensed under Apache-2.0, documentation under CC-BY-4.0, following the [REUSE](https://reuse.software) specification. Calendar Orga is an [OpenRail Administrative Project](https://link.openrailassociation.org/admin-projects).
