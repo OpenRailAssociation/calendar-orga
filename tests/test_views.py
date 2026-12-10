@@ -143,7 +143,7 @@ def test_create_event(member, server, app):
     (event,) = vevents(server, uid)
     assert str(event["SUMMARY"]) == "Meetup"
     assert event["DTSTART"].dt.isoformat() == "2026-12-20T10:00:00+01:00"
-    assert str(event["ORGANIZER"]) == "mailto:community-orga@example.org"
+    assert str(event["ORGANIZER"]) == "mailto:calendar-owner@example.org"
     assert [a.email for a in events.attendees_of(event)] == ["carol@example.com", "dan@example.com"]
     (entry,) = entries(app)
     assert (entry.action, entry.calendar_id, entry.uid) == ("create", "public", uid)
@@ -187,7 +187,7 @@ def test_create_validates_the_form(member, server):
     for field, (value, message) in cases.items():
         response = member.post("/new", data=form(**{field: value}))
         assert message in text(response).replace("This field is required", "required"), field
-    own = member.post("/new", data=form(attendees="community-orga@example.org"))
+    own = member.post("/new", data=form(attendees="calendar-owner@example.org"))
     assert "own address cannot be an attendee" in text(own)
     both = member.post("/new", data=form(recurrence="weekly", count="3", until="2027-01-31"))
     assert "either an end date or a number" in text(both)
@@ -230,7 +230,7 @@ def test_edit_a_single_event(member, server, app):
     (event,) = vevents(server, uid)
     assert str(event["SUMMARY"]) == "Board call 2"
     assert int(event["SEQUENCE"]) == 3
-    assert str(event["ORGANIZER"]) == "mailto:community-orga@example.org"
+    assert str(event["ORGANIZER"]) == "mailto:calendar-owner@example.org"
     assert [a.email for a in events.attendees_of(event)] == ["alice@example.com"]
     (entry,) = entries(app)
     assert (entry.action, entry.recurrence_id) == ("update", None)
@@ -352,7 +352,7 @@ def test_cancel_a_single_event(member, server, app):
     (event,) = vevents(server, uid)
     assert str(event["STATUS"]) == "CANCELLED"
     assert int(event["SEQUENCE"]) == 2
-    assert str(event["ORGANIZER"]) == "mailto:community-orga@example.org"
+    assert str(event["ORGANIZER"]) == "mailto:calendar-owner@example.org"
     (entry,) = entries(app)
     assert entry.action == "cancel"
     assert 'Cancelled event "Board call"' in entry.summary

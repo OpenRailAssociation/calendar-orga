@@ -231,3 +231,6 @@ config.yaml
 # Sensitive documentation
 /SECURITY_*.md
 
+
+# macOS
+.DS_Store

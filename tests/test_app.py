@@ -50,11 +50,11 @@ def test_favicon_is_linked_and_served(client):
 def test_title_is_configurable(app, client):
     page = client.get("/logged-out").get_data(as_text=True)
     assert "<title>Logged out · Calendar Orga</title>" in page
-    app.config["APP_TITLE"] = "OpenRail Calendars"
+    app.config["APP_TITLE"] = "Team Calendars"
     page = client.get("/logged-out").get_data(as_text=True)
-    assert "<title>Logged out · OpenRail Calendars</title>" in page
+    assert "<title>Logged out · Team Calendars</title>" in page
     assert 'class="brand"' in page
-    assert ">OpenRail Calendars</a>" in page
+    assert ">Team Calendars</a>" in page
 
 
 def test_session_cookie_flags(app, client):

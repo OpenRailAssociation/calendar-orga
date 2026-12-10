@@ -5,7 +5,7 @@
 """Gunicorn configuration file."""
 
 # Server socket. Localhost only: the app is meant to sit behind a reverse proxy that terminates
-# TLS (Uberspace's web server). Login is handled by the app itself (Authentik), but the proxy must
+# TLS. Login is handled by the app itself (Authentik), but the proxy must
 # still be the only way in, as the app trusts its X-Forwarded-* headers (TRUSTED_PROXIES).
 # Override with `--bind HOST:PORT`.
 bind = "127.0.0.1:5263"

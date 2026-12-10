@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 import recurring_ical_events
 from icalendar import Calendar, Component, Event, vCalAddress, vRecur
 
-PRODID = "-//OpenRail Association//calendarorga//EN"
+PRODID = "-//calendar-orga//calendarorga//EN"
 STATUS_CANCELLED = "CANCELLED"
 
 # Recurrence presets offered in the interface. "none" removes recurrence.

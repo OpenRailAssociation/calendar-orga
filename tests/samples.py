@@ -4,7 +4,7 @@
 
 """iCalendar samples as Nextcloud would store them."""
 
-ORGANIZER = "mailto:community-orga@example.org"
+ORGANIZER = "mailto:calendar-owner@example.org"
 
 
 def calendar(*vevents: str) -> str:

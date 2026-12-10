@@ -6,4 +6,4 @@
 
 from importlib.metadata import version
 
-__version__ = version("calendarorga")
+__version__ = version("calendar-orga")

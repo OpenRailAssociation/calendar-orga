@@ -29,7 +29,7 @@ def reply_ics(
         "DTSTAMP:20261209T120000Z\r\n"
         "DTSTART;TZID=Europe/Berlin:20261215T100000\r\n"
         f"SEQUENCE:{seq}\r\n"
-        "ORGANIZER:mailto:community-orga@example.org\r\n"
+        "ORGANIZER:mailto:calendar-owner@example.org\r\n"
         f"ATTENDEE;PARTSTAT={partstat}:mailto:{attendee}\r\n"
         "END:VEVENT\r\nEND:VCALENDAR\r\n"
     )
@@ -38,7 +38,7 @@ def reply_ics(
 def _base(sender: str, subject: str) -> EmailMessage:
     message = EmailMessage()
     message["From"] = f"Somebody <{sender}>"
-    message["To"] = "community-orga@example.org"
+    message["To"] = "calendar-owner@example.org"
     message["Subject"] = subject
     message["Date"] = format_datetime(NOW)
     return message

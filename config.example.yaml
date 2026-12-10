@@ -39,15 +39,15 @@ TIMEZONE: Europe/Berlin
 # REQUIRED. DAV endpoint of the Nextcloud, without the principal or calendar path.
 CALDAV_URL: https://cloud.example.org/remote.php/dav
 # REQUIRED. The local Nextcloud user that owns the calendars.
-CALDAV_USER: community-orga
+CALDAV_USER: calendar-owner
 # REQUIRED. An app password of that user (Nextcloud: Settings > Security > Devices & sessions).
 CALDAV_APP_PASSWORD: ""
 # REQUIRED. The email address of CALDAV_USER in Nextcloud. It becomes the ORGANIZER of all events,
 # and invitations are sent from it. It must be one of the user's own addresses, otherwise Nextcloud
 # does not treat the app as the organizer.
-ORGANIZER_EMAIL: community-orga@example.org
+ORGANIZER_EMAIL: calendar-owner@example.org
 # Display name of the organizer in invitations. Default: empty
-ORGANIZER_NAME: OpenRail Community
+ORGANIZER_NAME: Example Organisation
 
 # ------------------------------------------------------------------------------
 # OIDC login (Authentik)
@@ -77,12 +77,12 @@ OIDC_CLIENT_SECRET: ""
 CALENDARS:
   - id: public
     name: Public events
-    url: https://cloud.example.org/remote.php/dav/calendars/community-orga/public/
-    groups: [openrail-team]
+    url: https://cloud.example.org/remote.php/dav/calendars/calendar-owner/public/
+    groups: [calendar-team]
   - id: internal
     name: Internal
-    url: https://cloud.example.org/remote.php/dav/calendars/community-orga/internal/
-    groups: [openrail-team]
+    url: https://cloud.example.org/remote.php/dav/calendars/calendar-owner/internal/
+    groups: [calendar-team]
 
 # ------------------------------------------------------------------------------
 # IMAP (replies to invitations that arrive by email only)
@@ -95,7 +95,7 @@ IMAP_HOST: ""
 # Default: 993 (TLS)
 # IMAP_PORT: 993
 # Required if IMAP_HOST is set
-# IMAP_USER: community-orga@example.org
+# IMAP_USER: calendar-owner@example.org
 # IMAP_PASSWORD: ""
 # Folder to read. Default: INBOX
 # IMAP_FOLDER: INBOX

@@ -5,11 +5,11 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Calendar Orga
 
-A small web interface for managing the shared Nextcloud calendars of an organisation as a team, without sharing the credentials of the Nextcloud user that owns them.
+A small web interface for managing shared Nextcloud calendars as a team, without sharing the credentials of the Nextcloud user that owns them.
 
-The OpenRail Association keeps its public and internal events in calendars of a local Nextcloud user (`community-orga`), shared with a group. That breaks down as soon as an event has attendees: CalDAV gives the full control of such an event to its organizer only, so whoever created it can edit and cancel it, and nobody else. Replies from invited people also go to a mailbox not everybody can read.
+Organisations often keep their events in calendars of a shared Nextcloud user, shared with a group. That breaks down as soon as an event has attendees: CalDAV gives the full control of such an event to its organizer only, so whoever created it can edit and cancel it, and nobody else. Replies from invited people also go to a mailbox not everybody can read.
 
-Calendar Orga solves both: team members log in with the organisation's identity provider (Authentik), and the app edits the calendars **as community-orga**. The community-orga address is always the organizer, so everybody who may manage a calendar can change or cancel every event in it. The answers of the attendees are shown in the app, also those that were only sent by email.
+Calendar Orga solves both: team members log in with the organisation's identity provider (Authentik), and the app edits the calendars **as the calendar user**. The address of that user is always the organizer, so everybody who may manage a calendar can change or cancel every event in it. The answers of the attendees are shown in the app, also those that were only sent by email.
 
 ## What it does
 
@@ -28,7 +28,7 @@ Not included: editing "this and following" dates, repetition rules beyond the pr
 flowchart LR
   U[Team member] -->|OIDC| A[Authentik]
   U --> F[Calendar Orga<br/>gunicorn]
-  F -->|CalDAV as community-orga| N[Nextcloud]
+  F -->|CalDAV as the calendar user| N[Nextcloud]
   F --> S[(SQLite change log)]
   C[cron: imap-process] -->|iTIP replies| M[IMAP mailbox]
   C -->|update answers| N
@@ -46,10 +46,10 @@ flowchart LR
 
 ### 1. Nextcloud
 
-- The user that owns the calendars (here `community-orga`) needs an email address in its profile. This is `ORGANIZER_EMAIL`. It must be an address of that user, otherwise Nextcloud does not treat the app as the organizer.
+- The user that owns the calendars needs an email address in its profile. This is `ORGANIZER_EMAIL`. It must be an address of that user, otherwise Nextcloud does not treat the app as the organizer.
 - Create an app password for it (Settings > Security > Devices & sessions) and use it as `CALDAV_APP_PASSWORD`. Remember that an app password gives access to the whole account, not only to the calendars. Keep `config.yaml` readable only for the app user.
 - Nextcloud must be able to send email, as it sends the invitations.
-- The calendar URLs look like `https://cloud.example.org/remote.php/dav/calendars/community-orga/<calendar>/` (Calendar > settings of the calendar > copy private link, without the `?export`).
+- The calendar URLs look like `https://cloud.example.org/remote.php/dav/calendars/<user>/<calendar>/` (Calendar > settings of the calendar > copy private link, without the `?export`).
 
 ### 2. Authentik
 
@@ -75,52 +75,51 @@ The development server needs the redirect URI `http://127.0.0.1:5263/auth/callba
 
 By default the config is looked for in the user config directory (`~/.config/calendarorga/config.yaml` on Linux) and the database is stored next to it. See `config.example.yaml` for all settings.
 
-## Deployment on Uberspace
+## Deployment
 
-The steps below follow the Uberspace 7 manual; check it for the current details. Replace `USER` and the host names.
+The app is published on PyPI as `calendar-orga`. Install it with [uv](https://docs.astral.sh/uv/) as a tool, which also fetches a suitable Python if the system has none:
 
 ```sh
-# as the Uberspace user, with uv installed
-git clone https://github.com/OpenRailAssociation/calendar-orga.git ~/calendarorga && cd ~/calendarorga
-uv sync --no-dev
-cp config.example.yaml config.yaml && chmod 600 config.yaml   # edit: secrets, calendars, OIDC
-uv run calendarorga-cli -c config.yaml db upgrade
+uv tool install calendar-orga                    # puts calendarorga and calendarorga-cli into ~/.local/bin
+mkdir -p ~/.config/calendarorga && chmod 700 ~/.config/calendarorga
+# create ~/.config/calendarorga/config.yaml from config.example.yaml, with chmod 600
+calendarorga-cli -c ~/.config/calendarorga/config.yaml db upgrade
 ```
 
-Run the app as a service. With supervisord (`~/etc/services.d/calendarorga.ini`), then `supervisorctl reread && supervisorctl update`:
+Run it as a service, behind a reverse proxy that provides TLS and forwards to `127.0.0.1:5263`. The paths below are examples, adapt them to your system. With supervisord:
 
 ```ini
 [program:calendarorga]
-directory=/home/USER/calendarorga
-command=/home/USER/calendarorga/.venv/bin/calendarorga -c /home/USER/calendarorga/config.yaml
+directory=/home/USER/.config/calendarorga
+command=/home/USER/.local/bin/calendarorga -c /home/USER/.config/calendarorga/config.yaml
 autostart=yes
 autorestart=yes
 ```
 
-The same as a systemd user unit (`~/.config/systemd/user/calendarorga.service`), then `systemctl --user daemon-reload && systemctl --user enable --now calendarorga`:
+Or as a systemd user unit (`~/.config/systemd/user/calendarorga.service`), then `systemctl --user daemon-reload && systemctl --user enable --now calendarorga`:
 
 ```ini
 [Unit]
 Description=Calendar Orga
 
 [Service]
-WorkingDirectory=%h/calendarorga
-ExecStart=%h/calendarorga/.venv/bin/calendarorga -c %h/calendarorga/config.yaml
+WorkingDirectory=%h/.config/calendarorga
+ExecStart=%h/.local/bin/calendarorga -c %h/.config/calendarorga/config.yaml
 Restart=on-failure
 
 [Install]
 WantedBy=default.target
 ```
 
-Point the web server at it, which also provides TLS: `uberspace web backend set / --http --port 5263` (or for a sub path or domain, see the manual). Keep `TRUSTED_PROXIES: 1`, so that the app knows it is served over HTTPS (needed for the login redirect and the secure session cookie).
+Keep `TRUSTED_PROXIES: 1` (the number of proxies in front), so that the app knows it is served over HTTPS. That is needed for the login redirect and the secure session cookie. The app listens on `127.0.0.1:5263` only; `-b HOST:PORT` changes it.
 
-To process replies sent by email, set the `IMAP_*` options and add a cron job (`crontab -e`). `flock` keeps runs from overlapping:
+To process replies sent by email, set the `IMAP_*` options and run `imap-process` regularly, for example from cron (`crontab -e`). `flock` keeps runs from overlapping:
 
 ```cron
-*/5 * * * * cd $HOME/calendarorga && flock -n imap.lock .venv/bin/calendarorga-cli -c config.yaml imap-process >> imap.log 2>&1
+*/5 * * * * flock -n $HOME/.config/calendarorga/imap.lock $HOME/.local/bin/calendarorga-cli -c $HOME/.config/calendarorga/config.yaml imap-process >> $HOME/calendarorga-imap.log 2>&1
 ```
 
-To update: `git pull && uv sync --no-dev && uv run calendarorga-cli -c config.yaml db upgrade`, then restart the service (`supervisorctl restart calendarorga` or `systemctl --user restart calendarorga`).
+To update: `uv tool install --force calendar-orga==<version>` and `calendarorga-cli -c ~/.config/calendarorga/config.yaml db upgrade`, then restart the service.
 
 ## Replies by email
 
@@ -137,18 +136,18 @@ The app is tested with an in-memory CalDAV server. The CalDAV calls (create, sea
 
 | Check | Expected | Status |
 | --- | --- | --- |
-| Create an event with an attendee in the app | Invitation email arrives, the event shows `community-orga` as organizer in Nextcloud | not yet checked |
+| Create an event with an attendee in the app | Invitation email arrives, the event shows the calendar user as organizer in Nextcloud | not yet checked |
 | Edit the event in the app | The attendee receives an update | not yet checked |
 | Cancel a whole event (`STATUS:CANCELLED` on the event) | The attendee receives a cancellation. If Nextcloud sends none, this app has to delete the event instead of marking it cancelled | not yet checked |
 | Cancel one date of a series | The attendee receives a cancellation for that date only | not yet checked |
 | Answer as the attendee by email (and let `imap-process` run) | The answer shows in the app, and Nextcloud sends **no** email to the other attendees about it | not yet checked |
 | Answer through the link in the invitation email | The answer shows in the app | not yet checked |
 | Open the edit page, change the event in Nextcloud Calendar, then save in the app | The app refuses with "Somebody else changed this event" | verified against Radicale only |
-| Edit an event that another Nextcloud user created in the community-orga calendar | Saving works, the organizer changes to `community-orga` | not yet checked |
+| Edit an event that another Nextcloud user created in the shared calendar | Saving works, the organizer changes to the calendar user | not yet checked |
 
 ## Security notes
 
-- The Nextcloud app password and the OIDC client secret are in `config.yaml`. Anyone who can read it can act as community-orga. Use `chmod 600`.
+- The Nextcloud app password and the OIDC client secret are in `config.yaml`. Anyone who can read it can act as the calendar user. Use `chmod 600`.
 - Anybody who may manage a calendar can change or cancel every event in it, and invite arbitrary email addresses from the organisation's address. The change log shows who did it. It only records changes made through this app.
 - The sender check for replies by email relies on the `From` address and does not verify DKIM or DMARC. Somebody who can forge the sender of an attendee could set that attendee's answer.
 - The session lives in a signed cookie (`HttpOnly`, `Secure`, `SameSite=Lax`). Logging out ends the session of this app and then sends you to Authentik's end-session page, where you can also log out of Authentik, as after logging out of Nextcloud. If the provider has no end-session endpoint or cannot be reached, a local "logged out" page is shown instead.

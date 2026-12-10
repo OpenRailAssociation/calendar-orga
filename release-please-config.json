@@ -7,7 +7,7 @@
         {
           "path": "uv.lock",
           "type": "toml",
-          "jsonpath": "$.package[?(@.name.value=='calendarorga')].version"
+          "jsonpath": "$.package[?(@.name.value=='calendar-orga')].version"
         }
       ]
     }

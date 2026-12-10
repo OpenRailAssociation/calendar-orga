@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: CC0-1.0
 
 [project]
-name = "calendarorga"
+name = "calendar-orga"
 version = "0.0.0"
 description = "Web interface for managing shared Nextcloud calendars as a team, without sharing the credentials of the owning user."
 authors = [{ name = "OpenRail Association", email = "info@openrailassociation.org" }]
@@ -65,6 +65,7 @@ default-groups = "all"
 
 [tool.uv.build-backend]
 module-root = ""
+module-name = "calendarorga"
 
 [build-system]
 requires = ["uv_build>=0.13.0,<0.14.0"]

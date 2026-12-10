@@ -55,7 +55,7 @@ jobs:
       - name: Build package
         run: uv build
       - name: Install package
-        run: pip3 install dist/calendarorga-*.tar.gz
+        run: pip3 install dist/calendar_orga-*.tar.gz
       - name: Run package
         run: |
           calendarorga --version

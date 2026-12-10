@@ -52,8 +52,8 @@ def partstats(component) -> dict[str, str]:
 def test_new_event_has_organizer_attendees_and_timezone():
     cal = events.new_event(data(location="Room 1"), CFG)
     (event,) = components(cal)
-    assert str(event["ORGANIZER"]) == "mailto:community-orga@example.org"
-    assert event["ORGANIZER"].params["CN"] == "OpenRail Community"
+    assert str(event["ORGANIZER"]) == "mailto:calendar-owner@example.org"
+    assert event["ORGANIZER"].params["CN"] == "Example Organisation"
     assert int(event["SEQUENCE"]) == 0
     (attendee,) = events.attendee_props(event)
     assert attendee.params["PARTSTAT"] == "NEEDS-ACTION"
@@ -174,7 +174,7 @@ def test_update_series_keeps_unknown_parts_and_answers():
     assert str(event["X-CUSTOM"]) == "keep me"
     assert event.walk("VALARM")
     assert int(event["SEQUENCE"]) == 4
-    assert str(event["ORGANIZER"]) == "mailto:community-orga@example.org"  # taken over
+    assert str(event["ORGANIZER"]) == "mailto:calendar-owner@example.org"  # taken over
     # alice stays (and keeps her name), bob is removed, carol is new
     assert partstats(event) == {
         "alice@example.com": "NEEDS-ACTION",
@@ -242,7 +242,7 @@ def test_update_occurrence_creates_an_override_from_the_master():
     assert str(override["SUMMARY"]) == "Special"
     assert override["DTSTART"].dt == later
     assert int(override["SEQUENCE"]) == 2
-    assert str(override["ORGANIZER"]) == "mailto:community-orga@example.org"
+    assert str(override["ORGANIZER"]) == "mailto:calendar-owner@example.org"
     assert events.occurrence(cal, FIRST, CFG).start == later
     assert events.occurrence(cal, None, CFG).summary == "Weekly sync"
 
