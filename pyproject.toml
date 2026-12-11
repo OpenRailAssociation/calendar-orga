@@ -4,7 +4,7 @@
 
 [project]
 name = "calendar-orga"
-version = "0.1.0"
+version = "0.1.1"
 description = "Web interface for managing shared Nextcloud calendars as a team, without sharing the credentials of the owning user."
 authors = [{ name = "Max Mehl", email = "max.mehl@deutschebahn.com" }]
 requires-python = ">=3.11.5,<4"
