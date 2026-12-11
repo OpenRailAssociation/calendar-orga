@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/OpenRailAssociation/calendar-orga/compare/v0.1.0...v0.1.1) (2026-12-11)
+
+
+### ⚙️ Chores
+
+* link project name in footer ([d623d15](https://github.com/OpenRailAssociation/calendar-orga/commit/d623d15e1fa36d4db996a1dbc62723eb0b41b57a))
+
 ## 0.1.0 (2026-12-10)
 
 
