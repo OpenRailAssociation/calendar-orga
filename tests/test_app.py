@@ -47,6 +47,11 @@ def test_favicon_is_linked_and_served(client):
     assert response.data.startswith(b"\x89PNG")
 
 
+def test_footer_links_to_the_project(client):
+    page = client.get("/logged-out").get_data(as_text=True)
+    assert 'href="https://github.com/OpenRailAssociation/calendar-orga"' in page
+
+
 def test_title_is_configurable(app, client):
     page = client.get("/logged-out").get_data(as_text=True)
     assert "<title>Logged out · Calendar Orga</title>" in page
