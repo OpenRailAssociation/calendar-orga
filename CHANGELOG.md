@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/OpenRailAssociation/calendar-orga/compare/v0.1.0...v0.2.0) (2026-12-15)
+
+
+### 🚀 New Features
+
+* set reminders of events, default 15min ([eafd372](https://github.com/OpenRailAssociation/calendar-orga/commit/eafd372a04e9d08bbd4f650af518886611bb4c3b))
+
+
+### ⚙️ Chores
+
+* **deps:** update googleapis/release-please-action action to v5.0.2 ([#4](https://github.com/OpenRailAssociation/calendar-orga/issues/4)) ([9770cf4](https://github.com/OpenRailAssociation/calendar-orga/commit/9770cf4a4eb06b796e00fc901f124a4743f7f38c))
+* link project name in footer ([d623d15](https://github.com/OpenRailAssociation/calendar-orga/commit/d623d15e1fa36d4db996a1dbc62723eb0b41b57a))
+
 ## 0.1.0 (2026-12-10)
 
 
