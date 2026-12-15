@@ -11,7 +11,7 @@ override `VEVENT`s (they carry a `RECURRENCE-ID`). Nothing here talks to the net
 import copy
 import re
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any, cast
@@ -234,6 +234,28 @@ def _overrides(cal: Calendar) -> list[Component]:
 def is_recurring(master: Component) -> bool:
     """Whether the master repeats."""
     return "RRULE" in master or "RDATE" in master
+
+
+def when_text(occ: Occurrence) -> str:
+    """The date and time of an occurrence, as one line."""
+    day = "%a %Y-%m-%d"
+    if occ.all_day:
+        last = occ.end - timedelta(days=1)
+        if last.date() <= occ.start.date():
+            return f"{occ.start:{day}} (all day)"
+        return f"{occ.start:{day}} - {last:{day}} (all day)"
+    if occ.start.date() == occ.end.date():
+        return f"{occ.start:{day}}, {occ.start:%H:%M}-{occ.end:%H:%M} {occ.start:%Z}"
+    return f"{occ.start:{day} %H:%M} - {occ.end:{day} %H:%M} {occ.start:%Z}"
+
+
+def attendee_emails(components: Iterable[Component]) -> list[str]:
+    """The addresses of all attendees of the components, in order, without duplicates."""
+    emails: dict[str, None] = {}
+    for component in components:
+        for attendee in attendees_of(component):
+            emails[attendee.email] = None
+    return list(emails)
 
 
 def find_override(cal: Calendar, key: str) -> Component | None:
@@ -459,7 +481,8 @@ def _organizer(cfg: Mapping[str, Any]) -> vCalAddress:
     return organizer
 
 
-def _new_attendee(email: str) -> vCalAddress:
+def new_attendee(email: str) -> vCalAddress:
+    """An ATTENDEE that has not answered yet."""
     attendee = vCalAddress(f"mailto:{email}")
     attendee.params["CUTYPE"] = "INDIVIDUAL"
     attendee.params["ROLE"] = "REQ-PARTICIPANT"
@@ -477,7 +500,7 @@ def _set_attendees(component: Component, emails: tuple[str, ...]) -> bool:
     existing = {email_of(a): a for a in attendee_props(component)}
     component.pop("ATTENDEE", None)
     for email in emails:
-        component.add("ATTENDEE", existing.get(email) or _new_attendee(email))
+        component.add("ATTENDEE", existing.get(email) or new_attendee(email))
     return set(existing) != set(emails)
 
 

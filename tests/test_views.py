@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from bs4 import BeautifulSoup
+from icalendar import Calendar
 
-from calendarorga import caldavio, events
+from calendarorga import caldavio, events, notify
 
 from . import samples
 from .conftest import TEST_CONFIG, entries, login
@@ -543,3 +544,83 @@ def test_edit_form_prefills_plain_descriptions_of_other_clients(member, server):
     uid = server.add("public", samples.single())
     page = soup(member.get(f"/c/public/e/{uid}/edit"))
     assert page.select_one("input[name=description]")["value"] == "Quarterly board call"
+
+
+# --- the app sends the invitations itself (SMTP_HOST set) -----------------------------------------
+
+
+def methods(mail) -> list[str]:
+    return [m.get_body(("calendar",)).get_param("method") for m in mail.sent]
+
+
+def test_create_mails_the_attendees_and_says_so(member, server, mail):
+    response = member.post(
+        "/new", data=form(attendees="carol@example.com\ndan@example.com"), follow_redirects=True
+    )
+    assert "Invitations are sent by email." in text(response)
+    assert mail.to() == ["carol@example.com", "dan@example.com"]
+    assert methods(mail) == ["REQUEST", "REQUEST"]
+    assert mail.sent[0]["Subject"] == "Invitation: Meetup"
+
+
+def test_without_smtp_host_nextcloud_sends_and_the_app_does_not(member, server, monkeypatch):
+    def refuse(cfg):
+        msg = "the app must not send mail without SMTP_HOST"
+        raise AssertionError(msg)
+
+    monkeypatch.setattr(notify, "_connect", refuse)
+    response = member.post("/new", data=form(), follow_redirects=True)
+    assert "Invitations are sent by Nextcloud." in text(response)
+
+
+def test_edit_mails_an_update_and_cancels_for_removed_attendees(member, server, mail):
+    member.post("/new", data=form(attendees="carol@example.com\ndan@example.com"))
+    uid = server.only_uid("public")
+    mail.sent.clear()
+    page = soup(member.get(f"/c/public/e/{uid}/edit"))
+    response = member.post(
+        f"/c/public/e/{uid}/edit",
+        data=form(summary="Renamed", attendees="carol@example.com")
+        | {"etag": page.select_one("[name=etag]")["value"]},
+        follow_redirects=True,
+    )
+    assert "Attendees are notified by email." in text(response)
+    assert mail.to() == ["carol@example.com", "dan@example.com"]
+    assert methods(mail) == ["REQUEST", "CANCEL"]
+    assert mail.sent[0]["Subject"] == "Updated invitation: Renamed"
+    assert mail.sent[1]["Subject"] == "Cancelled: Renamed"
+
+
+def test_cancel_mails_a_cancellation(member, server, mail):
+    uid = server.add("public", samples.single())
+    member.post(f"/c/public/e/{uid}/cancel", data={"etag": etag(server, uid)})
+    assert mail.to() == ["alice@example.com", "bob@example.com"]
+    assert methods(mail) == ["CANCEL", "CANCEL"]
+
+
+def test_cancelling_one_date_mails_only_that_date(member, server, mail):
+    uid = server.add("public", samples.weekly())
+    member.post(f"/c/public/e/{uid}/cancel", data={"etag": etag(server, uid), "rid": FIRST})
+    assert methods(mail) == ["CANCEL", "CANCEL"]
+    invitation = Calendar.from_ical(mail.sent[0].get_body(("calendar",)).get_content())
+    (event,) = invitation.walk("VEVENT")
+    assert events.rid_key(events.dt_of(event, "RECURRENCE-ID")) == FIRST
+
+
+def test_a_failed_mail_is_reported_but_the_change_is_saved(member, server, mail, app):
+    mail.fail_for = {"dan@example.com"}
+    response = member.post(
+        "/new", data=form(attendees="carol@example.com\ndan@example.com"), follow_redirects=True
+    )
+    page = text(response)
+    assert "did not get their email: dan@example.com" in page
+    assert mail.to() == ["carol@example.com"]
+    assert server.only_uid("public")  # the event exists
+    assert [e.action for e in entries(app)] == ["create"]
+
+
+def test_unreachable_smtp_server_is_reported(member, server, mail):
+    mail.down = True
+    page = text(member.post("/new", data=form(), follow_redirects=True))
+    assert "did not get their email: carol@example.com" in page
+    assert server.only_uid("public")

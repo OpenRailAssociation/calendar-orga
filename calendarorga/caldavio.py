@@ -43,15 +43,26 @@ def _translate() -> Generator[None]:
         raise CalDAVError(str(e)) from e
 
 
-@functools.lru_cache(maxsize=1)
-def _client(url: str, user: str, password: str) -> DAVClient:
-    """One client per process: it keeps the connection to Nextcloud open."""
-    return DAVClient(url=url, username=user, password=password)
+@functools.lru_cache(maxsize=2)
+def _client(url: str, user: str, password: str, own_mail: bool) -> DAVClient:
+    """One client per process: it keeps the connection to Nextcloud open.
+
+    With `own_mail`, every request carries `X-NC-Scheduling: false`: Nextcloud then creates no
+    iTIP messages (neither emails nor deliveries to local attendees) for what the app writes,
+    because the app sends the mails itself (notify.py).
+    """
+    headers = {"X-NC-Scheduling": "false"} if own_mail else {}
+    return DAVClient(url=url, username=user, password=password, headers=headers)
 
 
 def _open(cfg: Mapping[str, Any], cal_cfg: Mapping[str, Any]) -> DAVCalendar:
     """The CalDAV calendar of a configured calendar. No request is made yet."""
-    client = _client(cfg["CALDAV_URL"], cfg["CALDAV_USER"], cfg["CALDAV_APP_PASSWORD"])
+    client = _client(
+        cfg["CALDAV_URL"],
+        cfg["CALDAV_USER"],
+        cfg["CALDAV_APP_PASSWORD"],
+        bool(cfg.get("SMTP_HOST")),
+    )
     return client.calendar(url=cal_cfg["url"])
 
 
@@ -117,7 +128,7 @@ def get(cfg: Mapping[str, Any], cal_cfg: Mapping[str, Any], uid: str) -> Resourc
 
 
 def create(cfg: Mapping[str, Any], cal_cfg: Mapping[str, Any], cal: Calendar) -> None:
-    """Store a new event. Nextcloud sends the invitations to its attendees."""
+    """Store a new event. Nextcloud sends the invitations, unless SMTP_HOST is set (notify.py)."""
     with _translate():
         _open(cfg, cal_cfg).save_event(
             ical=cal.to_ical().decode(), no_overwrite=True, increase_seqno=False

@@ -4,7 +4,7 @@
 
 """The pages: calendars, event list and detail, create, edit, cancel, audit log."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -18,12 +18,13 @@ from flask import (
     request,
     url_for,
 )
+from icalendar import Calendar
 from markupsafe import Markup
 from sqlalchemy import select
 from werkzeug.wrappers import Response
 from wtforms.fields import SelectChoice
 
-from . import __version__, caldavio, events, models
+from . import __version__, caldavio, events, models, notify
 from .auth import current_user, login_required
 from .events import Occurrence, dt_of
 from .extensions import db
@@ -60,15 +61,7 @@ def _html(sanitized: str) -> Markup:
 @bp.app_template_filter("when")
 def _when(occ: Occurrence) -> str:
     """The date and time of an occurrence, as one line."""
-    day = "%a %Y-%m-%d"
-    if occ.all_day:
-        last = occ.end - timedelta(days=1)
-        if last.date() <= occ.start.date():
-            return f"{occ.start:{day}} (all day)"
-        return f"{occ.start:{day}} - {last:{day}} (all day)"
-    if occ.start.date() == occ.end.date():
-        return f"{occ.start:{day}}, {occ.start:%H:%M}-{occ.end:%H:%M} {occ.start:%Z}"
-    return f"{occ.start:{day} %H:%M} - {occ.end:{day} %H:%M} {occ.start:%Z}"
+    return events.when_text(occ)
 
 
 def _cfg() -> Mapping[str, Any]:
@@ -78,6 +71,26 @@ def _cfg() -> Mapping[str, Any]:
 def _actor() -> str:
     user = current_user() or {}
     return f"{user.get('name', '?')} <{user.get('email', '')}>"
+
+
+def _sent_by() -> str:
+    """Who sends the invitations, for the messages to the user."""
+    return "by email" if notify.enabled(_cfg()) else "by Nextcloud"
+
+
+def _notify(
+    cal: Calendar, *, rid: str | None = None, cancelled: bool = False, before: Iterable[str] = ()
+) -> None:
+    """Send the mails for a saved change, if the app sends them; tell the user about failures."""
+    if not notify.enabled(_cfg()):
+        return
+    failed = notify.notify(_cfg(), cal, rid=rid, cancelled=cancelled, before=before)
+    if failed:
+        flash(
+            "The change was saved, but these attendees did not get their email: "
+            f"{', '.join(failed)}. Check the mail settings, and save again to send it once more.",
+            "error",
+        )
 
 
 def _resource(cal_cfg: Mapping[str, Any], uid: str) -> caldavio.Resource:
@@ -227,7 +240,8 @@ def event_new() -> str | Response:
             models.record(
                 _actor(), cal_cfg["id"], uid, models.ACTION_CREATE, f'Created "{data.summary}"'
             )
-            flash("The event was created. Invitations are sent by Nextcloud.", "success")
+            flash(f"The event was created. Invitations are sent {_sent_by()}.", "success")
+            _notify(cal)
             return redirect(_detail_url(cal_cfg["id"], uid, None))
     return render_template("event_form.html", form=form, cal=None, occ=None, rid=None)
 
@@ -251,6 +265,7 @@ def event_edit(cal_id: str, uid: str) -> str | Response:
     if form.validate_on_submit():
         data = form.to_data(events.tz_of(_cfg()))
         cal = resource.calendar
+        before = notify.recipients(cal, rid)  # to find who is removed by this edit
         try:
             _check_version(resource, form.etag.data)
             if rid:
@@ -274,7 +289,8 @@ def event_edit(cal_id: str, uid: str) -> str | Response:
                 f'Edited {what} "{data.summary}"',
                 rid,
             )
-            flash("The changes were saved. Attendees are notified by Nextcloud.", "success")
+            flash(f"The changes were saved. Attendees are notified {_sent_by()}.", "success")
+            _notify(cal, rid=rid, before=before)
             return redirect(_detail_url(cal_id, uid, rid))
     return render_template("event_form.html", form=form, cal=cal_cfg, occ=occ, rid=rid)
 
@@ -306,7 +322,8 @@ def event_cancel(cal_id: str, uid: str) -> Response:
     models.record(
         _actor(), cal_id, uid, models.ACTION_CANCEL, f'Cancelled {what} "{occ.summary}"', rid
     )
-    flash("The event was cancelled. Attendees are notified by Nextcloud.", "success")
+    flash(f"The event was cancelled. Attendees are notified {_sent_by()}.", "success")
+    _notify(cal, rid=rid, cancelled=True)
     return redirect(_detail_url(cal_id, uid, rid))
 
 

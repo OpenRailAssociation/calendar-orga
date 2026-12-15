@@ -4,7 +4,9 @@
 
 """Fixtures: an app on an in-memory database, a fake CalDAV server and a fixed clock."""
 
+import smtplib
 from datetime import UTC, datetime
+from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +16,7 @@ from flask import Flask
 from flask.testing import FlaskClient
 from icalendar import Calendar
 
-from calendarorga import caldavio, events, models
+from calendarorga import caldavio, events, models, notify
 from calendarorga.app import create_app
 from calendarorga.extensions import db
 
@@ -141,6 +143,47 @@ class FakeServer:
         if self.down:
             raise dav_error.DAVError("down")
         return FakeCalendar(self, cal_cfg["id"])
+
+
+class FakeSMTP:
+    """The SMTP server: collects the mails; `fail_for` refuses recipients, `down` the connection."""
+
+    def __init__(self) -> None:
+        self.sent: list[EmailMessage] = []
+        self.fail_for: set[str] = set()
+        self.down = False
+
+    def connect(self, cfg: Any) -> "FakeSMTP":
+        """Stand-in for notify._connect."""
+        if self.down:
+            raise OSError("down")
+        return self
+
+    def __enter__(self) -> "FakeSMTP":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+    def send_message(self, msg: EmailMessage) -> None:
+        """Take a mail, or refuse it like a server that rejects the recipient."""
+        to = str(msg["To"])
+        if to in self.fail_for:
+            raise smtplib.SMTPRecipientsRefused({to: (550, b"no such user")})
+        self.sent.append(msg)
+
+    def to(self) -> list[str]:
+        """The recipients of the mails sent so far."""
+        return [str(m["To"]) for m in self.sent]
+
+
+@pytest.fixture(name="mail")
+def fixture_mail(app: Flask, monkeypatch: pytest.MonkeyPatch) -> FakeSMTP:
+    """Let the app send the mails itself (SMTP_HOST is set) into a fake SMTP server."""
+    smtp = FakeSMTP()
+    app.config.update(SMTP_HOST="smtp.example.org")
+    monkeypatch.setattr(notify, "_connect", smtp.connect)
+    return smtp
 
 
 @pytest.fixture(autouse=True)
