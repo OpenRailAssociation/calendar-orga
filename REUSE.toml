@@ -9,3 +9,8 @@ SPDX-License-Identifier = "CC0-1.0"
 path = ["calendarorga/static/favicon.png"]
 SPDX-FileCopyrightText = "2026 OpenRail Association AISBL"
 SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = ["calendarorga/static/vendor/trix/**"]
+SPDX-FileCopyrightText = "37signals, LLC"
+SPDX-License-Identifier = "MIT"

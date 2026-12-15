@@ -6,13 +6,14 @@
 
 import argparse
 import logging
+import secrets
 import sys
 from datetime import timedelta
 from logging.config import dictConfig
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from flask import Flask, Response, render_template, request
+from flask import Flask, Response, g, render_template, request
 from flask_migrate import Migrate, check, downgrade, migrate, upgrade
 from flask_wtf import CSRFProtect
 from sqlalchemy import inspect
@@ -113,6 +114,14 @@ def create_app(
     app.register_blueprint(bp)
     _register_error_handlers(app)
 
+    @app.before_request
+    def make_csp_nonce() -> None:
+        g.csp_nonce = secrets.token_urlsafe(16)  # lets Trix insert its <style> (see base.html)
+
+    @app.context_processor
+    def inject_csp_nonce() -> dict[str, str]:
+        return {"csp_nonce": g.get("csp_nonce", "")}
+
     @app.after_request
     def set_security_headers(response: Response) -> Response:
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -122,8 +131,11 @@ def create_app(
         # form-action also covers redirects after a form post: logout redirects to Authentik
         issuer = urlsplit(app.config["OIDC_ISSUER"])
         form_action = f"'self' {issuer.scheme}://{issuer.netloc}" if issuer.netloc else "'self'"
+        # img-src data: is for the icons of the Trix toolbar; the nonce for the <style> it injects
+        nonce = f" 'nonce-{g.csp_nonce}'" if "csp_nonce" in g else ""
         response.headers["Content-Security-Policy"] = (
-            f"default-src 'self'; frame-ancestors 'none'; form-action {form_action}"
+            f"default-src 'self'; img-src 'self' data:; style-src 'self'{nonce}; "
+            f"frame-ancestors 'none'; form-action {form_action}"
         )
         # Pages contain event details and names: only static files may be cached
         if request.endpoint != "static":

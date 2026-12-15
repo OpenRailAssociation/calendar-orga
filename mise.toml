@@ -39,6 +39,11 @@ run = ["uv run ruff format ."]
 description = "Fix ruff linting issues"
 run = ["uv run ruff check --fix"]
 
+[tasks.update-trix]
+description = "Download the Trix version named in static/vendor/trix/VERSION (after a Renovate bump)"
+dir = "{{ vars.app_dir }}/static/vendor/trix"
+run = "curl -fsSL https://registry.npmjs.org/trix/-/trix-$(cat VERSION).tgz | tar -xz --strip-components=2 package/dist/trix.umd.min.js package/dist/trix.css"
+
 [tasks.test-all]
 description = "Run all tests and checks"
 depends = ["lint:*", "pytest"]

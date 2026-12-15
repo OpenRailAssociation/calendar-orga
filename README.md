@@ -22,6 +22,8 @@ Calendar Orga solves both: team members log in with the organisation's identity 
 - List, create, edit and cancel events, with attendees. Nextcloud sends the invitations, updates and cancellations itself.
 - Recurring events: choose a preset when creating (daily, weekly, every 2 weeks, monthly by date or by weekday, with an end date or a number of occurrences). Edit or cancel the whole series, or a single date.
 - Answers of the attendees, per attendee and per date.
+- A reminder (default 15 minutes before the start, or none) can be chosen when an event is created. Editing an event leaves its reminders alone.
+- The description has a small rich-text editor (bold, italic, links, lists). It needs JavaScript; calendar programs without HTML support show a plain-text version.
 - Replies that attendees send by email from their own calendar program (Outlook, Gmail, ...) are read from the mailbox of the organizer address by a cron job and applied to the events.
 - A change log (who did what) per calendar.
 

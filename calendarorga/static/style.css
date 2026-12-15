@@ -98,6 +98,8 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; }
 dt { font-weight: 600; }
 dd { margin: 0; }
 .message { white-space: pre-wrap; }
+.description { overflow-wrap: anywhere; }
+.description ul, .description ol { margin: 0.5rem 0; padding-left: 1.5rem; }
 
 .field { margin-bottom: 1rem; }
 .field label { display: block; font-weight: 600; margin-bottom: 0.2rem; }
@@ -113,6 +115,28 @@ dd { margin: 0; }
   border-radius: 0.4rem;
 }
 .field .note { margin: 0.2rem 0 0; }
+.editor-field { margin-bottom: 1rem; }
+.editor-field > label { display: block; font-weight: 600; margin-bottom: 0.2rem; }
+trix-editor.description { min-height: 8rem; background: var(--bg, #fff); }
+
+/* Trix ships light-only colours and black icons: adapt them to dark mode. The `html` prefix wins
+   over the selectors of trix.css, which is loaded after this file. */
+@media (prefers-color-scheme: dark) {
+  html trix-editor { border-color: var(--border); }
+  html trix-toolbar .trix-button-group { border-color: var(--border); }
+  html trix-toolbar .trix-button { color: var(--fg); border-color: var(--border); }
+  html trix-toolbar .trix-button--icon::before { filter: invert(1); }
+  html trix-toolbar .trix-button.trix-active {
+    background: color-mix(in srgb, var(--accent) 35%, var(--bg));
+    color: var(--fg);
+  }
+  html trix-toolbar .trix-dialog { background: var(--bar-bg); border-top-color: var(--border); box-shadow: none; }
+  html trix-toolbar .trix-input--dialog {
+    background-color: var(--bg);
+    color: var(--fg);
+    border-color: var(--border);
+  }
+}
 .field-error { color: var(--danger); margin: 0.2rem 0 0; }
 
 button, .button {

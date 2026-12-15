@@ -3,4 +3,22 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>OpenRailAssociation/renovate-config"],
+  "customManagers": [
+    {
+      // The vendored Trix editor: Renovate bumps the version file, a person then runs
+      // `mise run update-trix` on the PR branch (tests/test_vendor.py fails until they do).
+      "customType": "regex",
+      "managerFilePatterns": ["/^calendarorga/static/vendor/trix/VERSION$/"],
+      "matchStrings": ["^(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "trix",
+      "datasourceTemplate": "npm",
+    },
+  ],
+  "packageRules": [
+    {
+      // Never merge without having replaced the vendored files and tried the editor
+      "matchDepNames": ["trix"],
+      "automerge": false,
+    },
+  ],
 }
