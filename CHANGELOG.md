@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/OpenRailAssociation/calendar-orga/compare/v0.2.0...v0.3.0) (2026-12-15)
+
+
+### 🚀 New Features
+
+* add simple rich-text editor for event descriptions ([#6](https://github.com/OpenRailAssociation/calendar-orga/issues/6)) ([c246c46](https://github.com/OpenRailAssociation/calendar-orga/commit/c246c46d4c08c46e3eabcab66966098ad02516e0))
+* enable to send invitations by SMTP rather than by Nextcloud ([#8](https://github.com/OpenRailAssociation/calendar-orga/issues/8)) ([1343369](https://github.com/OpenRailAssociation/calendar-orga/commit/1343369e843d1dd5a8ee2b759bd7c14a0ac13e02))
+
 ## [0.2.0](https://github.com/OpenRailAssociation/calendar-orga/compare/v0.1.0...v0.2.0) (2026-12-15)
 
 
