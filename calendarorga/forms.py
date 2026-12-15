@@ -24,7 +24,7 @@ from wtforms import (
 from wtforms.fields import DateTimeLocalField, SelectChoice
 from wtforms.validators import InputRequired, Length, NumberRange, Optional, ValidationError
 
-from .events import PRESETS, EventData, Recurrence
+from .events import DEFAULT_REMINDER, PRESETS, REMINDERS, EventData, Recurrence
 
 _DATETIME_FORMATS = ["%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S"]
 
@@ -68,6 +68,11 @@ class EventForm(FlaskForm):
     count = IntegerField(
         "or number of occurrences (optional)", validators=[Optional(), NumberRange(1, 1000)]
     )
+    reminder = SelectField(
+        "Reminder",
+        choices=[SelectChoice(k, v) for k, v in REMINDERS.items()],
+        default=DEFAULT_REMINDER,
+    )  # only when creating: the edit view removes it, so existing alarms stay as they are
     etag = HiddenField()  # the version the form was filled from, to catch concurrent changes
 
     def validate_attendees(self, field: Any) -> None:  # noqa: ANN401
@@ -124,6 +129,9 @@ class EventForm(FlaskForm):
             recurrence = Recurrence(
                 self.recurrence.data or "none", self.until.data, self.count.data
             )
+        reminder = None
+        if "reminder" in self and self.reminder.data != "off":
+            reminder = int(self.reminder.data or DEFAULT_REMINDER)
         return EventData(
             summary=self.summary.data.strip(),
             start=start_value,
@@ -132,4 +140,5 @@ class EventForm(FlaskForm):
             description=(self.description.data or "").strip(),
             attendees=parse_attendees(self.attendees.data or ""),
             recurrence=recurrence,
+            reminder=reminder,
         )

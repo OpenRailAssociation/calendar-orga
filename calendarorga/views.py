@@ -236,7 +236,7 @@ def event_edit(cal_id: str, uid: str) -> str | Response:
     master = events.master_of(resource.calendar)
 
     form = EventForm(data=_initial(occ, master, _cfg()) | {"etag": resource.etag or ""})
-    del form.calendar
+    del form.calendar, form.reminder
     rule = events.rrule_preset(master.get("RRULE"), dt_of(master, "DTSTART"), _cfg())
     if rid or rule.preset == "custom":  # an occurrence has no rule; a custom rule is kept as is
         del form.recurrence, form.until, form.count

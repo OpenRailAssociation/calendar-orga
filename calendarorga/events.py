@@ -18,7 +18,7 @@ from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 import recurring_ical_events
-from icalendar import Calendar, Component, Event, vCalAddress, vRecur
+from icalendar import Alarm, Calendar, Component, Event, vCalAddress, vRecur
 
 PRODID = "-//calendar-orga//calendarorga//EN"
 STATUS_CANCELLED = "CANCELLED"
@@ -40,6 +40,21 @@ _PRESET_RULES = {
 }
 # ponytail: RRULEs beyond these presets are kept as they are, not editable. Upgrade path: a
 # general rule editor.
+
+# Reminder choices for new events: form value -> label. "off" means no alarm, else minutes before.
+REMINDERS = {
+    "off": "No reminder",
+    "0": "At the start",
+    "5": "5 minutes before",
+    "10": "10 minutes before",
+    "15": "15 minutes before",
+    "30": "30 minutes before",
+    "60": "1 hour before",
+    "120": "2 hours before",
+    "1440": "1 day before",
+    "2880": "2 days before",
+}
+DEFAULT_REMINDER = "15"
 
 PARTSTATS = ("ACCEPTED", "DECLINED", "TENTATIVE", "NEEDS-ACTION")
 
@@ -73,6 +88,7 @@ class EventData:
     description: str = ""
     attendees: tuple[str, ...] = ()
     recurrence: Recurrence | None = None  # None: leave the rule as it is
+    reminder: int | None = None  # minutes before the start, only for new events; None: no alarm
 
 
 @dataclass(frozen=True)
@@ -509,6 +525,12 @@ def new_event(data: EventData, cfg: Mapping[str, Any]) -> Calendar:
     rule = build_rrule(data.recurrence or Recurrence(), data.start, tz_of(cfg))
     if rule is not None:
         event.add("RRULE", rule)
+    if data.reminder is not None:
+        alarm = Alarm()
+        alarm.add("ACTION", "DISPLAY")
+        alarm.add("DESCRIPTION", "Reminder")
+        alarm.add("TRIGGER", -timedelta(minutes=data.reminder))
+        event.add_component(alarm)
     cal.add_component(event)
     return _finish(cal)
 

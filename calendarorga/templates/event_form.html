@@ -32,7 +32,9 @@
     {{ field(form.recurrence) }}
     {{ field(form.until) }}
     {{ field(form.count) }}
-  {% elif not rid %}
+  {% endif %}
+  {% if 'reminder' in form %}{{ field(form.reminder) }}{% endif %}
+  {% if 'recurrence' not in form and not rid %}
     <p class="note">This series uses a repetition rule that cannot be changed here. It is kept as it is.</p>
   {% endif %}
   <button type="submit">Save</button>

@@ -38,6 +38,7 @@ def form(**changes) -> dict:
         "description": "",
         "attendees": "carol@example.com",
         "recurrence": "none",
+        "reminder": "15",
     }
     return {k: v for k, v in (values | changes).items() if v is not None}
 
@@ -428,3 +429,32 @@ def test_log_lists_the_changes_of_one_calendar_newest_first(client, server, app)
 
 def test_log_when_empty(member):
     assert "Nothing has been changed yet" in text(member.get("/c/public/log"))
+
+
+def _triggers(server) -> list[str]:
+    (event,) = vevents(server, server.only_uid("public"))
+    return [a["TRIGGER"].to_ical().decode() for a in event.walk("VALARM")]
+
+
+def test_create_adds_a_reminder_of_15_minutes_by_default(member, server):
+    member.post("/new", data=form())
+    assert _triggers(server) == ["-PT15M"]
+
+
+def test_create_reminder_is_configurable(member, server):
+    member.post("/new", data=form(reminder="1440"))
+    assert _triggers(server) == ["-P1D"]
+
+
+def test_create_reminder_can_be_disabled(member, server):
+    member.post("/new", data=form(reminder="off"))
+    assert _triggers(server) == []
+
+
+def test_edit_leaves_the_reminder_alone(member, server):
+    member.post("/new", data=form())
+    uid = server.only_uid("public")
+    page = soup(member.get(f"/c/public/e/{uid}/edit"))
+    assert not page.select("select[name=reminder]")
+    member.post(f"/c/public/e/{uid}/edit", data=form(summary="Renamed", reminder="off"))
+    assert _triggers(server) == ["-PT15M"]
