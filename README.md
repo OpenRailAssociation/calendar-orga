@@ -19,10 +19,10 @@ Calendar Orga solves both: team members log in with the organisation's identity 
 ## What it does
 
 - Login only through Authentik (OIDC). Access is per calendar: members of the Authentik groups configured for a calendar can see and manage it, others do not see it.
-- List, create, edit and cancel events, with attendees. Nextcloud sends the invitations, updates and cancellations itself.
+- List, create, edit and cancel events, with attendees. The invitations, updates and cancellations are sent by Nextcloud, or by the app itself if you set `SMTP_*` (see [Invitations by email](#invitations-by-email)).
 - Recurring events: choose a preset when creating (daily, weekly, every 2 weeks, monthly by date or by weekday, with an end date or a number of occurrences). Edit or cancel the whole series, or a single date.
 - Answers of the attendees, per attendee and per date.
-- A reminder (default 15 minutes before the start, or none) can be chosen when an event is created. Editing an event leaves its reminders alone.
+- A reminder (default 15 minutes before the start, or none) can be chosen when an event is created. Editing an event leaves its reminders alone. Nextcloud removes reminders from the invitations it sends, so attendees only get them if you set `SMTP_*` (see [Invitations by email](#invitations-by-email)), and even then their mail program may use its own default instead.
 - The description has a small rich-text editor (bold, italic, links, lists). It needs JavaScript; calendar programs without HTML support show a plain-text version.
 - Replies that attendees send by email from their own calendar program (Outlook, Gmail, ...) are read from the mailbox of the organizer address by a cron job and applied to the events.
 - A change log (who did what) per calendar.
@@ -41,6 +41,7 @@ flowchart LR
   C -->|update answers| N
   C --> S
   N -->|invitations, updates, cancellations| E[Attendees]
+  F -.->|"invitations by SMTP (optional)"| E
 ```
 
 - Every change is a CalDAV write with `If-Match` on the ETag. The pages also carry the version they were made from, so a change is refused if somebody else changed the event meanwhile.
@@ -55,7 +56,7 @@ flowchart LR
 
 - The user that owns the calendars needs an email address in its profile. This is `ORGANIZER_EMAIL`. It must be an address of that user, otherwise Nextcloud does not treat the app as the organizer.
 - Create an app password for it (Settings > Security > Devices & sessions) and use it as `CALDAV_APP_PASSWORD`. Remember that an app password gives access to the whole account, not only to the calendars. Keep `config.yaml` readable only for the app user.
-- Nextcloud must be able to send email, as it sends the invitations.
+- Nextcloud must be able to send email, as it sends the invitations. This is not needed if you set `SMTP_*`: then the app sends them and asks Nextcloud not to.
 - The calendar URLs look like `https://cloud.example.org/remote.php/dav/calendars/<user>/<calendar>/` (Calendar > settings of the calendar > copy private link, without the `?export`).
 
 ### 2. Authentik
@@ -128,6 +129,17 @@ To process replies sent by email, set the `IMAP_*` options and run `imap-process
 
 To update: `uv tool install --force calendar-orga==<version>` and `calendarorga-cli -c ~/.config/calendarorga/config.yaml db upgrade`, then restart the service.
 
+## Invitations by email
+
+By default Nextcloud sends the invitations when it sees the organizer's write. That has three drawbacks: the description loses its line breaks in the HTML part of Nextcloud's email (the plain text part is fine), nothing of its formatting survives, and Nextcloud silently removes the reminder (`VALARM`) from the invitations it sends, so the reminder you choose in the app only exists in the organizer's own calendar. With `SMTP_HOST` set, the app sends the emails itself and tells Nextcloud not to (it adds the header `X-NC-Scheduling: false` to its CalDAV requests). Leave `SMTP_HOST` empty to keep the behaviour of Nextcloud.
+
+- **Who gets what:** after every save every attendee gets one email of their own: `REQUEST` for a new or changed event ("Invitation", "Updated invitation"), `CANCEL` for a cancellation. Attendees who were removed in an edit get a `CANCEL` for themselves. Changing or cancelling one date of a series sends only that date (the override).
+- **Parts of the mail:** a plain text part, an HTML part (the description keeps its formatting), the invitation as `text/calendar; method=...` (for the buttons of mail clients) and the same file as attachment. The reminder travels in the file, but mail programs may ignore it and use their own default.
+- **Sender:** `ORGANIZER_EMAIL` with `ORGANIZER_NAME`. The organizer of the event is that address too, so the answers come back to the mailbox that `IMAP_*` reads. Set up SPF and DKIM for the domain of that address on the SMTP server you use.
+- **Failures:** the change is saved first. If a mail is refused or the server is unreachable, the page tells you which attendees did not get theirs. Saving the event again sends everybody a new update. There is no queue and no retry.
+- **Nextcloud users as attendees** get the email like everybody else. Nextcloud does not put the event into their calendar, because its scheduling is switched off. Answering works as for all other attendees: from their mail program, picked up by `imap-process`.
+- **What is lost compared to Nextcloud's emails:** the Accept and Decline links of Nextcloud's invitation. Answers come only as iTIP replies by email.
+
 ## Replies by email
 
 Attendees who answer in Nextcloud, or with the links in Nextcloud's invitation, update the event directly. Attendees who answer from their own calendar program send an iTIP reply by email to the organizer address. Nextcloud does not process the mailbox of a plain user, so `calendarorga-cli imap-process` does:
@@ -149,6 +161,7 @@ The app is tested with an in-memory CalDAV server. The CalDAV calls (create, sea
 | Cancel one date of a series | The attendee receives a cancellation for that date only | not yet checked |
 | Answer as the attendee by email (and let `imap-process` run) | The answer shows in the app, and Nextcloud sends **no** email to the other attendees about it | not yet checked |
 | Answer through the link in the invitation email | The answer shows in the app | not yet checked |
+| With `SMTP_HOST` set: create, edit and cancel an event with an attendee | The attendee gets the invitation, the update and the cancellation from the app, Nextcloud sends nothing, and the answers still arrive through `imap-process` | not yet checked (the `X-NC-Scheduling` header and the mails were checked against Radicale and a local SMTP server only) |
 | Open the edit page, change the event in Nextcloud Calendar, then save in the app | The app refuses with "Somebody else changed this event" | verified against Radicale only |
 | Edit an event that another Nextcloud user created in the shared calendar | Saving works, the organizer changes to the calendar user | not yet checked |
 

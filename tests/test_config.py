@@ -97,3 +97,31 @@ def test_app_starts_from_a_config_file(tmp_path):
 def test_missing_config_file(tmp_path):
     with pytest.raises(FileNotFoundError):
         AppConfig.from_yaml(tmp_path / "nope.yaml")
+
+
+def test_smtp_is_off_by_default_and_has_defaults(tmp_path):
+    config = AppConfig.from_yaml(write(tmp_path))
+    assert not config.SMTP_HOST
+    assert (config.SMTP_PORT, config.SMTP_SECURITY) == (587, "starttls")
+
+
+def test_smtp_settings_are_accepted(tmp_path):
+    path = write(
+        tmp_path,
+        SMTP_HOST="smtp.example.org",
+        SMTP_USER="u",
+        SMTP_PASSWORD="p",
+        SMTP_SECURITY="ssl",
+        SMTP_PORT=465,
+    )
+    assert AppConfig.from_yaml(path).SMTP_SECURITY == "ssl"
+
+
+def test_smtp_user_needs_a_password(tmp_path):
+    with pytest.raises(ValueError, match="SMTP_PASSWORD"):
+        AppConfig.from_yaml(write(tmp_path, SMTP_HOST="smtp.example.org", SMTP_USER="u"))
+
+
+def test_smtp_security_must_be_a_known_value(tmp_path):
+    with pytest.raises(ValueError, match="starttls"):
+        AppConfig.from_yaml(write(tmp_path, SMTP_SECURITY="tls"))

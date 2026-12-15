@@ -89,6 +89,13 @@ class AppConfig:  # pylint: disable=too-few-public-methods
     IMAP_PROCESSED_FOLDER: str = "Processed"
     IMAP_LOOKBACK_DAYS: int = 30
 
+    # SMTP (invitations, updates and cancellations). Empty SMTP_HOST: Nextcloud sends them.
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_SECURITY: str = "starttls"  # starttls, ssl or none
+
     @classmethod
     def validate_config_schema(cls, cfg: dict, schema: dict) -> None:
         """Validate the config against a JSON schema."""
@@ -101,7 +108,7 @@ class AppConfig:  # pylint: disable=too-few-public-methods
 
     @classmethod
     def validate_semantics(cls, cfg: dict) -> None:
-        """Validate what a JSON schema cannot: time zone, unique calendars, IMAP completeness.
+        """Validate what a JSON schema cannot: time zone, unique calendars, IMAP and SMTP.
 
         Raises:
             ValueError: with a readable message if a value is invalid
@@ -123,6 +130,13 @@ class AppConfig:  # pylint: disable=too-few-public-methods
                 if not cfg.get(key):
                     msg = f"{key} must be set if IMAP_HOST is set"
                     raise ValueError(msg)
+
+        if cfg.get("SMTP_USER") and not cfg.get("SMTP_PASSWORD"):
+            msg = "SMTP_PASSWORD must be set if SMTP_USER is set"
+            raise ValueError(msg)
+        if cfg.get("SMTP_HOST") and not cfg.get("ORGANIZER_EMAIL"):
+            msg = "ORGANIZER_EMAIL must be set if SMTP_HOST is set (it is the sender)"
+            raise ValueError(msg)
 
     @classmethod
     def load_from_yaml(cls, yaml_path: str | Path) -> dict[str, Any]:

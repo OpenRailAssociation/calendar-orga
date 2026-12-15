@@ -103,3 +103,20 @@ IMAP_HOST: ""
 # IMAP_PROCESSED_FOLDER: Processed
 # Only messages of the last N days are looked at. Default: 30
 # IMAP_LOOKBACK_DAYS: 30
+
+# ------------------------------------------------------------------------------
+# SMTP (invitations, updates and cancellations)
+# ------------------------------------------------------------------------------
+
+# If this is empty, Nextcloud sends the invitations. If it is set, the app sends them itself, as
+# ORGANIZER_EMAIL (so the answers come back to the mailbox that IMAP_* reads), and asks Nextcloud
+# not to send anything (header X-NC-Scheduling: false). Attendees who are Nextcloud users then get
+# the email like everybody else, and no entry in their Nextcloud calendar.
+SMTP_HOST: ""
+# Default: 587 (with SMTP_SECURITY starttls); use 465 with ssl
+# SMTP_PORT: 587
+# Leave empty if the server needs no login. Otherwise the password is required as well.
+# SMTP_USER: calendar-owner@example.org
+# SMTP_PASSWORD: ""
+# starttls, ssl or none (only for a trusted local relay). Default: starttls
+# SMTP_SECURITY: starttls
