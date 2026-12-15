@@ -458,3 +458,88 @@ def test_edit_leaves_the_reminder_alone(member, server):
     assert not page.select("select[name=reminder]")
     member.post(f"/c/public/e/{uid}/edit", data=form(summary="Renamed", reminder="off"))
     assert _triggers(server) == ["-PT15M"]
+
+
+# --- description: rich text -----------------------------------------------------------------------
+
+RICH = '<div><strong>Join</strong> <a href="https://x.org">here</a><script>x()</script></div>'
+
+
+def test_create_stores_the_sanitized_description_in_three_forms(member, server):
+    member.post("/new", data=form(description=RICH))
+    (event,) = vevents(server, server.only_uid("public"))
+    assert str(event["DESCRIPTION"]) == "Join here (https://x.org)"
+    assert "script" not in str(event["X-ALT-DESC"])
+    assert "<strong>Join</strong>" in str(event["X-ALT-DESC"])
+    assert "ALTREP" in event["DESCRIPTION"].params
+
+
+def test_detail_shows_the_formatting_as_real_markup(member, server):
+    member.post("/new", data=form(description=RICH))
+    uid = server.only_uid("public")
+    page = soup(member.get(f"/c/public/e/{uid}/"))
+    description = page.select_one("div.description")
+    assert description.select_one("strong").get_text() == "Join"
+    link = description.select_one("a")
+    assert link["href"] == "https://x.org"
+    assert set(link["rel"]) == {"noopener", "noreferrer"}
+    assert not description.select("script")
+
+
+def test_detail_keeps_foreign_html_inert(member, server):
+    evil = samples.single().replace(
+        "DESCRIPTION:Quarterly board call",
+        "DESCRIPTION:hi\nX-ALT-DESC;FMTTYPE=text/html:<html><body>hi<script>alert(1)</script>"
+        '<img src=x onerror=alert(1)><a href="javascript:alert(1)">x</a></body></html>',
+    )
+    uid = server.add("public", evil)
+    html = member.get(f"/c/public/e/{uid}/").get_data(as_text=True)
+    assert "<script>alert" not in html
+    assert "onerror" not in html
+    assert "javascript:" not in html
+
+
+def test_plain_description_of_other_clients_is_shown_escaped_and_linked(member, server):
+    other = samples.single().replace(
+        "DESCRIPTION:Quarterly board call", "DESCRIPTION:Call <b>now</b> https://x.org"
+    )
+    uid = server.add("public", other)
+    description = soup(member.get(f"/c/public/e/{uid}/")).select_one("div.description")
+    assert description.select_one("b") is None
+    assert "<b>now</b>" in description.get_text()
+    assert description.select_one("a")["href"] == "https://x.org"
+
+
+def test_form_has_the_editor_and_the_description_as_hidden_input(member):
+    page = soup(member.get("/new"))
+    editor = page.select_one("trix-editor#description-editor")
+    assert editor["input"] == "description"
+    assert page.select_one("label[for=description-editor]").get_text() == "Description"
+    assert page.select_one("input[type=hidden][name=description]") is not None
+    sources = [s["src"] for s in page.select("script")]
+    assert sources == ["/static/description-editor.js", "/static/vendor/trix/trix.umd.min.js"]
+    assert all(s.get("src") for s in page.select("script"))  # no inline script (CSP)
+    assert page.select_one("meta[name=csp-nonce]")["content"]
+
+
+def test_edit_form_is_prefilled_with_the_html_and_saves_it_again(member, server):
+    member.post("/new", data=form(description=RICH))
+    uid = server.only_uid("public")
+    page = soup(member.get(f"/c/public/e/{uid}/edit"))
+    value = page.select_one("input[name=description]")["value"]
+    assert "<strong>Join</strong>" in value
+    assert "script" not in value
+    member.post(
+        f"/c/public/e/{uid}/edit",
+        data=form(description=value, summary="Renamed")
+        | {"etag": page.select_one("[name=etag]")["value"]},
+    )
+    (event,) = vevents(server, uid)
+    assert str(event["SUMMARY"]) == "Renamed"
+    assert str(event["DESCRIPTION"]) == "Join here (https://x.org)"
+
+
+def test_edit_form_prefills_plain_descriptions_of_other_clients(member, server):
+    uid = server.add("public", samples.single())
+    page = soup(member.get(f"/c/public/e/{uid}/edit"))
+    assert page.select_one("input[name=description]")["value"] == "Quarterly board call"

@@ -18,6 +18,7 @@ from flask import (
     request,
     url_for,
 )
+from markupsafe import Markup
 from sqlalchemy import select
 from werkzeug.wrappers import Response
 from wtforms.fields import SelectChoice
@@ -48,6 +49,12 @@ def _inject() -> dict[str, Any]:
         "user": current_user(),
         "PRESETS": events.PRESETS,
     }
+
+
+@bp.app_template_filter("html")
+def _html(sanitized: str) -> Markup:
+    """Mark HTML as safe. Only for text that went through `markup.sanitize()`."""
+    return Markup(sanitized)  # noqa: S704  # sanitized by markup.sanitize (see Occurrence)
 
 
 @bp.app_template_filter("when")
@@ -186,7 +193,7 @@ def _initial(occ: Occurrence, master: Any, cfg: Mapping[str, Any]) -> dict[str, 
         "start": occ.start.replace(tzinfo=None),
         "end": last.replace(tzinfo=None),
         "location": occ.location,
-        "description": occ.description,
+        "description": occ.description_html,
         "attendees": "\n".join(a.email for a in occ.attendees),
         "recurrence": rec.preset,
         "until": rec.until,

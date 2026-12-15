@@ -15,6 +15,10 @@ Security issues must not be reported in public issues, see [SECURITY.md](./SECUR
 
 Starting development is as easy as installing Python [uv](https://docs.astral.sh/uv/) and running `uv sync` once. Run the checks with `mise run test-all` (ruff, ty, REUSE and pytest), and fix formatting with `mise run fix-all`. [AGENTS.md](./AGENTS.md) describes the layout of the code and the conventions in detail, the README how to run the app.
 
+## Vendored Trix editor
+
+The rich-text editor for the event description is [Trix](https://github.com/basecamp/trix) (MIT, 37signals), vendored in `calendarorga/static/vendor/trix/`. The wanted version is in the `VERSION` file there. Renovate bumps that file. A bump fails `tests/test_vendor.py` until you run `mise run update-trix` on the PR branch, which downloads the matching `trix.umd.min.js` and `trix.css` from the npm registry. Commit the result, and try the editor in a browser before merging: the toolbar is configured in `static/description-editor.js`, and the Content Security Policy in `app.py` has to keep allowing it (see AGENTS.md).
+
 ## Commit messages
 
 This project follows the [**Conventional Commits**](https://www.conventionalcommits.org/) specification for commit messages. This is critical to support proper automation of the release process and changelog generation.

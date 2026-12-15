@@ -26,7 +26,7 @@
   {% endif %}
   <dt>Organizer</dt><dd>{{ occ.organizer or '–' }}</dd>
 </dl>
-{% if occ.description %}<p class="message">{{ occ.description }}</p>{% endif %}
+{% if occ.description_html %}<div class="description">{{ occ.description_html|html }}</div>{% endif %}
 
 <h2>Attendees</h2>
 {% if occ.attendees %}

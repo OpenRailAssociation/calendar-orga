@@ -15,13 +15,17 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any, cast
+from urllib.parse import quote, unquote
 from zoneinfo import ZoneInfo
 
 import recurring_ical_events
 from icalendar import Alarm, Calendar, Component, Event, vCalAddress, vRecur
 
+from .markup import from_plain, sanitize, to_plain
+
 PRODID = "-//calendar-orga//calendarorga//EN"
 STATUS_CANCELLED = "CANCELLED"
+_ALTREP_PREFIX = "data:text/html,"
 
 # Recurrence presets offered in the interface. "none" removes recurrence.
 PRESETS = {
@@ -85,7 +89,7 @@ class EventData:
     start: datetime | date
     end: datetime | date
     location: str = ""
-    description: str = ""
+    description: str = ""  # sanitized HTML (see markup.sanitize)
     attendees: tuple[str, ...] = ()
     recurrence: Recurrence | None = None  # None: leave the rule as it is
     reminder: int | None = None  # minutes before the start, only for new events; None: no alarm
@@ -114,6 +118,7 @@ class Occurrence:
     cancelled: bool
     location: str = ""
     description: str = ""
+    description_html: str = ""  # sanitized
     organizer: str = ""
     foreign_organizer: bool = False
     recurring: bool = False
@@ -303,6 +308,7 @@ def _read(
         cancelled=str(component.get("STATUS", "")).upper() == STATUS_CANCELLED,
         location=str(component.get("LOCATION", "")),
         description=str(component.get("DESCRIPTION", "")),
+        description_html=description_html(component),
         organizer=organizer,
         foreign_organizer=bool(organizer) and organizer != cfg["ORGANIZER_EMAIL"].lower(),
         recurring=recurring,
@@ -488,11 +494,64 @@ def _touch(component: Component, cfg: Mapping[str, Any]) -> None:
     _set(component, "ORGANIZER", _organizer(cfg))
 
 
+def _set_description(component: Component, html: str) -> None:
+    """Write the description in its three forms, or remove all of them if it is empty.
+
+    `DESCRIPTION` gets the plain text (for clients without HTML) with the HTML as an `ALTREP`
+    data URL (Thunderbird); `X-ALT-DESC` carries the HTML for Outlook and Exchange.
+    """
+    component.pop("DESCRIPTION", None)
+    component.pop("X-ALT-DESC", None)
+    plain = to_plain(html)
+    if not plain:
+        return
+    altrep = _ALTREP_PREFIX + quote(html, safe="!~*'()")
+    component.add("DESCRIPTION", plain, parameters={"ALTREP": altrep})
+    component.add(
+        "X-ALT-DESC",
+        f"<html><body>{html}</body></html>",
+        parameters={"FMTTYPE": "text/html"},
+    )
+
+
+def description_html(component: Component) -> str:
+    """The sanitized HTML of the description of a component, also if only plain text exists.
+
+    HTML from `ALTREP` or `X-ALT-DESC` is used only if its text still equals `DESCRIPTION`;
+    otherwise a client changed one without the other and the plain text wins.
+
+    ponytail: another client's plain text can differ from ours for the same HTML (links, lists),
+    then its formatting is not shown here. Upgrade path: compare more loosely.
+    """
+    raw = component.get("DESCRIPTION", "")
+    prop = raw[0] if isinstance(raw, list) and raw else raw
+    plain = str(prop)
+    if not plain.strip():
+        return ""
+    candidates = []
+    altrep = str(getattr(prop, "params", {}).get("ALTREP", ""))
+    if altrep.startswith(_ALTREP_PREFIX):
+        candidates.append(unquote(altrep[len(_ALTREP_PREFIX) :]))
+    alt = component.get("X-ALT-DESC")
+    if alt is not None:
+        candidates.append(re.sub(r"(?is)^.*?<body[^>]*>|</body>.*$", "", str(alt)))
+    for candidate in candidates:
+        clean = sanitize(candidate)
+        if _squash(to_plain(clean)) == _squash(plain):
+            return clean
+    return from_plain(plain)
+
+
+def _squash(text: str) -> str:
+    """The text without whitespace differences, to compare two plain texts."""
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def _fill(component: Component, data: EventData) -> None:
     """Write the fields of the form into a component. Everything else stays as it is."""
     _set(component, "SUMMARY", data.summary)
     _set(component, "LOCATION", data.location)
-    _set(component, "DESCRIPTION", data.description)
+    _set_description(component, data.description)
     component.pop("DURATION", None)
     _set(component, "DTSTART", data.start)
     _set(component, "DTEND", data.end)

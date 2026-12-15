@@ -25,6 +25,7 @@ from wtforms.fields import DateTimeLocalField, SelectChoice
 from wtforms.validators import InputRequired, Length, NumberRange, Optional, ValidationError
 
 from .events import DEFAULT_REMINDER, PRESETS, REMINDERS, EventData, Recurrence
+from .markup import sanitize
 
 _DATETIME_FORMATS = ["%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S"]
 
@@ -56,7 +57,9 @@ class EventForm(FlaskForm):
     start = DateTimeLocalField("Start", format=_DATETIME_FORMATS, validators=[InputRequired()])
     end = DateTimeLocalField("End", format=_DATETIME_FORMATS, validators=[InputRequired()])
     location = StringField("Location", validators=[Length(max=500)])
-    description = TextAreaField("Description", validators=[Length(max=10000)])
+    description = HiddenField(
+        "Description", validators=[Length(max=20000)]
+    )  # HTML from the Trix editor; the server sanitizes it in to_data
     attendees = TextAreaField(
         "Attendees",
         description="Email addresses, one per line. They get an invitation from the calendar.",
@@ -137,7 +140,7 @@ class EventForm(FlaskForm):
             start=start_value,
             end=end_value,
             location=(self.location.data or "").strip(),
-            description=(self.description.data or "").strip(),
+            description=sanitize((self.description.data or "").strip()),
             attendees=parse_attendees(self.attendees.data or ""),
             recurrence=recurrence,
             reminder=reminder,

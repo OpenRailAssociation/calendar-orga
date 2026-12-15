@@ -5,6 +5,12 @@
 {% extends "base.html" %}
 {% from "macros.html" import field %}
 {% block title %}{{ 'Edit event' if occ else 'New event' }}{% endblock %}
+{% block head %}
+<meta name="csp-nonce" content="{{ csp_nonce }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/trix/trix.css') }}">
+<script src="{{ url_for('static', filename='description-editor.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/trix/trix.umd.min.js') }}"></script>
+{% endblock %}
 {% block content %}
 {% if occ %}
 <p><a href="{{ url_for('main.event_detail', cal_id=cal.id, uid=occ.uid, rid=rid) }}">&larr; Back to the event</a></p>
@@ -26,7 +32,12 @@
   {{ field(form.start) }}
   {{ field(form.end) }}
   {{ field(form.location) }}
-  {{ field(form.description) }}
+  <div class="editor-field">
+    <label for="description-editor">{{ form.description.label.text }}</label>
+    {{ form.description }}
+    <trix-editor id="description-editor" input="description" class="description"></trix-editor>
+    {% for error in form.description.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+  </div>
   {{ field(form.attendees) }}
   {% if 'recurrence' in form %}
     {{ field(form.recurrence) }}

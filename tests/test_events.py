@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 from datetime import date, datetime, timedelta
+from urllib.parse import unquote
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -330,3 +331,95 @@ def test_a_new_override_of_an_event_with_a_duration_gets_an_end():
 def test_cancel_occurrence_of_a_single_event_is_rejected():
     with pytest.raises(events.EventError):
         events.cancel_occurrence(parse(samples.single()), FIRST, CFG)
+
+
+# --- description: plain text, ALTREP and X-ALT-DESC -----------------------------------------------
+
+HTML = '<div><strong>Join</strong> <a href="https://x.org" rel="noopener noreferrer">here</a></div>'
+
+
+def with_description(*lines: str) -> Calendar:
+    """The single sample with its DESCRIPTION replaced by the given raw lines."""
+    ics = samples.single().replace("DESCRIPTION:Quarterly board call\n", "\n".join(lines) + "\n")
+    return parse(ics)
+
+
+def test_new_event_writes_description_in_three_forms_and_survives_a_round_trip():
+    cal = parse(events.new_event(data(description=HTML), CFG).to_ical().decode())  # serialize+parse
+    (event,) = components(cal)
+    assert str(event["DESCRIPTION"]) == "Join here (https://x.org)"
+    altrep = event["DESCRIPTION"].params["ALTREP"]
+    assert altrep.startswith("data:text/html,")
+    assert unquote(altrep.removeprefix("data:text/html,")) == HTML
+    assert event["X-ALT-DESC"].params["FMTTYPE"] == "text/html"
+    assert str(event["X-ALT-DESC"]) == f"<html><body>{HTML}</body></html>"
+    assert events.description_html(event) == HTML
+
+
+def test_update_replaces_a_stale_description_of_another_client():
+    cal = with_description(
+        'DESCRIPTION;ALTREP="data:text/html,%3Cb%3Eold%3C%2Fb%3E":old',
+        "X-ALT-DESC;FMTTYPE=text/html:<html><body><b>old</b></body></html>",
+    )
+    events.update_series(cal, data(description="<div>new</div>"), CFG)
+    (event,) = components(cal)
+    assert str(event["DESCRIPTION"]) == "new"
+    assert unquote(event["DESCRIPTION"].params["ALTREP"].removeprefix("data:text/html,")) == (
+        "<div>new</div>"
+    )
+    assert str(event["X-ALT-DESC"]) == "<html><body><div>new</div></body></html>"
+    assert len(event.walk("VALARM")) == 1  # the alarm's own DESCRIPTION stays
+
+
+def test_clearing_the_description_removes_all_three():
+    cal = events.new_event(data(description=HTML), CFG)
+    events.update_series(cal, data(description=""), CFG)
+    (event,) = components(cal)
+    assert "DESCRIPTION" not in event
+    assert "X-ALT-DESC" not in event
+    cal = events.new_event(data(description="<div><br></div>"), CFG)  # no text at all
+    assert "DESCRIPTION" not in components(cal)[0]
+
+
+def test_update_occurrence_writes_the_description_to_the_override_only():
+    cal = parse(samples.weekly())
+    events.update_occurrence(cal, FIRST, data(description=HTML), CFG)
+    master, *overrides = components(cal)
+    assert "DESCRIPTION" not in master
+    override = next(
+        c for c in overrides if events.rid_key(events.dt_of(c, "RECURRENCE-ID")) == FIRST
+    )
+    assert events.description_html(override) == HTML
+
+
+def test_description_html_from_plain_text_only():
+    (event,) = components(parse(samples.single()))
+    assert events.description_html(event) == "Quarterly board call"
+    event = components(with_description("DESCRIPTION:a <b> https://x.org"))[0]
+    out = events.description_html(event)
+    assert "&lt;b&gt;" in out
+    assert '<a href="https://x.org" rel="noopener noreferrer">https://x.org</a>' in out
+
+
+def test_description_html_of_foreign_html_is_sanitized():
+    evil = (
+        "%3Cdiv%3Ehi%3C%2Fdiv%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E"
+        "%3Ca%20href%3D%22javascript%3Ax%22%3Eok%3C%2Fa%3E"
+    )
+    cal = with_description(f'DESCRIPTION;ALTREP="data:text/html,{evil}":hi ok')
+    out = events.description_html(components(cal)[0])
+    assert out == '<div>hi</div><a rel="noopener noreferrer">ok</a>'
+    cal = with_description(
+        "DESCRIPTION:hi",
+        "X-ALT-DESC;FMTTYPE=text/html:"
+        "<html><body><div onclick=x>hi</div><script>x</script></body></html>",
+    )
+    assert events.description_html(components(cal)[0]) == "<div>hi</div>"
+
+
+def test_description_html_ignores_html_that_does_not_match_the_plain_text():
+    cal = with_description(
+        'DESCRIPTION;ALTREP="data:text/html,%3Cb%3Eold%3C%2Fb%3E":edited elsewhere',
+        "X-ALT-DESC;FMTTYPE=text/html:<html><body><b>old</b></body></html>",
+    )
+    assert events.description_html(components(cal)[0]) == "edited elsewhere"

@@ -33,6 +33,21 @@ def test_security_headers_and_no_caching(client):
     assert "no-store" not in client.get("/static/style.css").headers.get("Cache-Control", "")
 
 
+def test_csp_allows_the_editor_but_no_inline_script(client):
+    csp = client.get("/logged-out").headers["Content-Security-Policy"]
+    assert "img-src 'self' data:" in csp  # icons of the Trix toolbar
+    assert "script-src" not in csp  # scripts fall back to 'self': no inline script
+    assert "unsafe-inline" not in csp
+    nonce = csp.split("'nonce-")[1].split("'")[0]
+    assert (
+        nonce
+        != client.get("/logged-out")
+        .headers["Content-Security-Policy"]
+        .split("'nonce-")[1]
+        .split("'")[0]
+    )
+
+
 def test_errors_use_the_friendly_page(client):
     response = client.get("/nothing-here")
     assert response.status_code == 404
