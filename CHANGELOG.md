@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/OpenRailAssociation/calendar-orga/compare/v0.3.0...v0.4.0) (2026-12-16)
+
+
+### 🚀 New Features
+
+* add /status endpoint for monitoring ([7829237](https://github.com/OpenRailAssociation/calendar-orga/commit/782923709d3ef37444859063e3ec5caad3a21915))
+
 ## [0.3.0](https://github.com/OpenRailAssociation/calendar-orga/compare/v0.2.0...v0.3.0) (2026-12-15)
 
 
