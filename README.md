@@ -127,6 +127,8 @@ To process replies sent by email, set the `IMAP_*` options and run `imap-process
 */5 * * * * flock -n $HOME/.config/calendarorga/imap.lock $HOME/.local/bin/calendarorga-cli -c $HOME/.config/calendarorga/config.yaml imap-process >> $HOME/calendarorga-imap.log 2>&1
 ```
 
+For monitoring (Icinga, Uptime Kuma, …) `GET /status` needs no login. It checks the database and every configured calendar with one cheap CalDAV request each, and answers `200` with `OK`, or `503` with `CRITICAL: <what failed> not available` (details are in the log). For Icinga: `check_http -H calendar.example.org -S -u /status -e 200 -s OK`.
+
 To update: `uv tool install --force calendar-orga==<version>` and `calendarorga-cli -c ~/.config/calendarorga/config.yaml db upgrade`, then restart the service.
 
 ## Invitations by email

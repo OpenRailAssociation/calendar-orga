@@ -51,6 +51,18 @@ def vevents(server, uid, cal="public") -> list:
 # --- reading ------------------------------------------------------------------------------------
 
 
+def test_status_is_open_and_ok(client, server):
+    response = client.get("/status")
+    assert (response.status_code, response.get_data(as_text=True)) == (200, "OK\n")
+
+
+def test_status_when_nextcloud_is_down(client, server):
+    server.down = True
+    response = client.get("/status")
+    assert response.status_code == 503
+    assert response.get_data(as_text=True).startswith("CRITICAL: calendar public")
+
+
 def test_list_shows_occurrences_with_answers(member, server):
     server.add("public", samples.single())
     server.add("public", samples.weekly())

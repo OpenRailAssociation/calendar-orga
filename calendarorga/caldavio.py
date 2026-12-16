@@ -97,6 +97,16 @@ class Resource:
         self.calendar = cal
 
 
+def ping(cfg: Mapping[str, Any], cal_cfg: Mapping[str, Any]) -> None:
+    """Check that the calendar answers (one PROPFIND on the calendar itself).
+
+    Raises:
+        CalDAVError: if the server or the calendar is not available
+    """
+    with _translate():
+        _open(cfg, cal_cfg).get_display_name()
+
+
 def search(
     cfg: Mapping[str, Any], cal_cfg: Mapping[str, Any], start: datetime, end: datetime
 ) -> list[Resource]:

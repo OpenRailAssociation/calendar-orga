@@ -89,6 +89,10 @@ class FakeCalendar:
         self.server = server
         self.cal_id = cal_id
 
+    def get_display_name(self) -> str:
+        """What a PROPFIND on the calendar returns."""
+        return self.cal_id
+
     def search(self, event: bool, start: datetime, end: datetime) -> list[FakeObject]:
         """All events; the app itself picks the occurrences in the range."""
         return [FakeObject(self.server, self.cal_id, uid) for uid in self.server.store[self.cal_id]]

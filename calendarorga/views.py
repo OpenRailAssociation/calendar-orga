@@ -20,7 +20,8 @@ from flask import (
 )
 from icalendar import Calendar
 from markupsafe import Markup
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.wrappers import Response
 from wtforms.fields import SelectChoice
 
@@ -127,6 +128,27 @@ def _check_version(resource: caldavio.Resource, form_etag: str | None) -> None:
     """
     if form_etag and resource.etag and form_etag != resource.etag:
         raise caldavio.ConflictError
+
+
+@bp.get("/status")
+def status() -> tuple[str, int, dict[str, str]]:
+    """Plain-text health check for monitoring (Icinga): database and every calendar.
+
+    Needs no login and shows no details, only which part failed. The details are in the log.
+    """
+    failed = []
+    try:
+        db.session.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        current_app.logger.exception("Status check: database not available")
+        failed.append("database")
+    for cal_cfg in _cfg()["CALENDARS"]:
+        try:
+            caldavio.ping(_cfg(), cal_cfg)
+        except caldavio.CalDAVError:
+            failed.append(f"calendar {cal_cfg['id']}")
+    body = f"CRITICAL: {', '.join(failed)} not available\n" if failed else "OK\n"
+    return body, 503 if failed else 200, {"Content-Type": "text/plain; charset=utf-8"}
 
 
 @bp.get("/")
