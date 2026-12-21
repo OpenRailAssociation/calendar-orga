@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.1](https://github.com/OpenRailAssociation/calendar-orga/compare/v0.4.0...v0.4.1) (2026-12-21)
+
+
+### ⚙️ Chores
+
+* **deps:** update dependency uv to v0.14.0 ([#12](https://github.com/OpenRailAssociation/calendar-orga/issues/12)) ([16a4b4a](https://github.com/OpenRailAssociation/calendar-orga/commit/16a4b4a4c45aa8ec62a2238fbf1b5afaf47233f5))
+* **deps:** update dependency uv_build to &gt;=0.14.0,&lt;0.15.0 ([#13](https://github.com/OpenRailAssociation/calendar-orga/issues/13)) ([cf871b8](https://github.com/OpenRailAssociation/calendar-orga/commit/cf871b8f06d2954923e58eaefb7daad90aca4773))
+* **deps:** update github actions group ([#14](https://github.com/OpenRailAssociation/calendar-orga/issues/14)) ([8fc47e3](https://github.com/OpenRailAssociation/calendar-orga/commit/8fc47e3aa0108e4fc67c50db4445e75378c3dba7))
+* **deps:** update googleapis/release-please-action action to v5.0.3 ([#10](https://github.com/OpenRailAssociation/calendar-orga/issues/10)) ([3296c56](https://github.com/OpenRailAssociation/calendar-orga/commit/3296c56699f862eea550abf01dc81e863afbe15a))
+
 ## [0.4.0](https://github.com/OpenRailAssociation/calendar-orga/compare/v0.3.0...v0.4.0) (2026-12-16)
 
 
